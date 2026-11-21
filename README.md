@@ -2,7 +2,7 @@
 
 PawBridge là đề tài xây dựng website theo kiến trúc Microservices. Người dùng báo ca cứu hộ, tìm thú cưng và nộp đơn nhận nuôi. Nhân viên trạm tiếp nhận ca, cập nhật quá trình chăm sóc và đưa thú cưng vào danh sách nhận nuôi khi đủ điều kiện.
 
-**Trạng thái dự án:** Đã có giao diện hero “Adopt me” bằng React và Tailwind CSS. Kiến trúc backend, API và kịch bản nghiệp vụ dưới đây là kế hoạch triển khai.
+**Trạng thái dự án:** Đã có trang PawBridge bằng React và Tailwind CSS với danh sách thú cưng, bộ lọc theo loài, form nhận nuôi và form báo cứu hộ dùng thử. Kiến trúc backend, API và kịch bản nghiệp vụ dưới đây là kế hoạch triển khai.
 
 ## Chạy giao diện
 
@@ -14,7 +14,10 @@ npm ci
 npm run dev
 ```
 
-Mở địa chỉ Vite hiển thị trong terminal. Chạy `npm run build` trong `frontend` để tạo bản build. Hero sử dụng ảnh và số liệu minh họa. Menu và nút nhận nuôi hiện mở nội dung xem trước trong giao diện.
+Mở địa chỉ Vite hiển thị trong terminal. Chạy `npm run build` trong `frontend` để tạo bản build. Danh sách, ảnh và số liệu dùng để minh họa. Hai form xác nhận ngay trên giao diện và không gửi dữ liệu lên máy chủ.
+
+- `/` giới thiệu PawBridge, quy trình nhận nuôi và chức năng báo cứu hộ.
+- `/adopt/` hiển thị danh sách thú cưng, bộ lọc theo loài và thành phố, mục đã lưu và hồ sơ nhận nuôi.
 
 ## Phạm vi chức năng
 
