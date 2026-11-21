@@ -1,12 +1,6 @@
-import React, { useRef, useState } from 'react';
-
-const navigation = [
-  { label: 'About', description: 'PawBridge connects rescued dogs with people ready to give them a home.' },
-  { label: 'Categories', description: 'Explore dogs by age, size and activity level when the adoption catalog opens.' },
-  { label: 'Services', description: 'PawBridge brings rescue reporting and dog adoption together.' },
-  { label: 'Blog', description: 'Adoption stories and care guides will appear here.' },
-  { label: 'FAQs', description: 'How do I adopt? Start by choosing a dog, then submit an application for the shelter to review.' },
-];
+import React from 'react';
+import { AdoptionContent } from './AdoptionContent.jsx';
+import { SiteFooter, SiteHeader } from './SiteLayout.jsx';
 
 const statistics = [
   ['500', 'Waiting for home'],
@@ -27,75 +21,33 @@ function PawPrint({ className }) {
 }
 
 export function AdoptionHero() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [panel, setPanel] = useState(null);
-  const dialog = useRef(null);
-
-  function showPanel(content) {
-    setMenuOpen(false);
-    setPanel(content);
-    dialog.current.showModal();
-  }
-
-  function showDogs() {
-    showPanel({
-      label: 'Meet Our Dogs',
-      description: 'The adoption catalog is in development. The dogs and statistics on this page illustrate the PawBridge frontend.',
-    });
-  }
-
   return (
-    <div className="hero-shell relative isolate flex min-h-svh flex-col overflow-hidden bg-white">
-      <PawPrint className="paw paw-top" />
-      <header className="site-header relative z-10 mx-auto grid w-full items-center px-5 sm:px-10 lg:px-[6.5vw]">
-        <a href="#home" className="brand justify-self-start" aria-label="Adopt me home">Adopt me</a>
-        <nav id="primary-nav" aria-label="Main navigation" className={menuOpen ? 'navigation is-open' : 'navigation'}>
-          {navigation.map(item => (
-            <button key={item.label} type="button" onClick={() => showPanel(item)}>{item.label}</button>
-          ))}
-        </nav>
-        <div className="flex items-center justify-self-end gap-2 sm:gap-3">
-          <button type="button" className="outline-cta" onClick={showDogs}>Adopt Now</button>
-          <button
-            type="button"
-            className="menu-toggle"
-            aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
-            aria-controls="primary-nav"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(open => !open)}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-              <path d={menuOpen ? 'm5 5 14 14M19 5 5 19' : 'M3 6h18M3 12h18M3 18h18'} />
-            </svg>
-          </button>
+    <>
+      <SiteHeader />
+      <main>
+        <div className="hero-shell relative isolate flex flex-col overflow-hidden bg-white">
+          <PawPrint className="paw paw-top" />
+          <section id="home" className="hero-main relative flex flex-1 flex-col items-center" aria-labelledby="hero-title">
+            <PawPrint className="paw paw-left" />
+            <div className="side-indicator" aria-hidden="true"><i /><i /><i /><i /><span /></div>
+            <section aria-labelledby="hero-title" className="hero-copy relative z-1 flex w-full flex-col items-center px-5 text-center">
+              <h1 id="hero-title">Find Your New Best Friend.<br className="hidden sm:block" /> Adopt a Pet Today!</h1>
+              <p>Meet rescued pets of all kinds and find a companion who fits your home and your life.</p>
+              <a href="/adopt/" className="primary-cta rounded-full">Meet Our Pets</a>
+              <dl className="statistics grid grid-cols-3" aria-label="Illustrative adoption statistics">
+                {statistics.map(([value, label]) => (
+                  <div key={label} className="stat">
+                    <dt>{label}</dt><dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            <img className="pet-lineup relative block w-full" src="/pet-lineup.webp" alt="A dog, rabbit, cat, hamster, bird and tortoise together" width="2172" height="724" />
+          </section>
         </div>
-      </header>
-
-      <main id="home" className="hero-main relative flex flex-1 flex-col items-center">
-        <PawPrint className="paw paw-left" />
-        <div className="side-indicator" aria-hidden="true"><i /><i /><i /><i /><span /></div>
-        <section aria-labelledby="hero-title" className="hero-copy relative z-1 flex w-full flex-col items-center px-5 text-center">
-          <h1 id="hero-title">Find Your Furry Friend Adopt<br className="hidden sm:block" /> a Dog Today!</h1>
-          <p>Welcome to our dog adoption platform, where tails wag and hearts find their match. Start your adoption journey today.</p>
-          <button type="button" className="primary-cta rounded-full" onClick={showDogs}>Meet Our Dogs</button>
-          <dl className="statistics grid grid-cols-3" aria-label="Illustrative adoption statistics">
-            {statistics.map(([value, label]) => (
-              <div key={label} className="stat">
-                <dt>{label}</dt><dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-        <img className="dog-lineup relative block w-full" src="/dog-lineup.webp" alt="Five happy dogs looking up" />
+        <AdoptionContent />
       </main>
-
-      <dialog ref={dialog} aria-labelledby="panel-title" className="info-dialog">
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="panel-title">{panel?.label}</h2>
-          <form method="dialog"><button type="submit" className="close-dialog" aria-label="Close dialog">×</button></form>
-        </div>
-        <p>{panel?.description}</p>
-      </dialog>
-    </div>
+      <SiteFooter />
+    </>
   );
 }
