@@ -11,7 +11,7 @@ const pets = [
 ];
 
 const cities = [...new Set(pets.map(pet => pet.city))];
-const speciesList = ['All', ...new Set(pets.map(pet => pet.species))];
+const speciesList = [...new Set(pets.map(pet => pet.species))];
 const savedKey = 'pawbridge.saved-pets';
 const imagePath = pet => '/pets/' + pet.name.toLowerCase() + '.webp';
 
@@ -24,8 +24,13 @@ function readSaved() {
   }
 }
 
+function getInitialSpecies() {
+  const requested = new URLSearchParams(window.location.search).get('species');
+  return speciesList.includes(requested) ? requested : 'All';
+}
+
 export function PetLookbook() {
-  const [species, setSpecies] = useState('All');
+  const [species, setSpecies] = useState(getInitialSpecies);
   const [city, setCity] = useState('');
   const [savedOnly, setSavedOnly] = useState(false);
   const [saved, setSaved] = useState(readSaved);
@@ -55,48 +60,60 @@ export function PetLookbook() {
     drawer.current.showModal();
   }
 
+  function applySearch(form, savedResults) {
+    const filters = new FormData(form);
+    setSpecies(filters.get('species'));
+    setCity(filters.get('city'));
+    setSavedOnly(savedResults);
+  }
+
   return (
     <section id="pets" className="lookbook" aria-labelledby="lookbook-title">
       <div className="lookbook-inner mx-auto relative">
+        <div className="lookbook-search-wrap">
+          <form className="lookbook-search" aria-label="Find pets" onSubmit={event => { event.preventDefault(); applySearch(event.currentTarget, false); }}>
+            <label>
+              <span>Pet type</span>
+              <select name="species" defaultValue={species}>
+                <option value="All">All pets</option>
+                {speciesList.map(option => <option key={option}>{option}</option>)}
+              </select>
+            </label>
+            <label>
+              <span>Location</span>
+              <select name="city">
+                <option value="">All cities</option>
+                {cities.map(option => <option key={option}>{option}</option>)}
+              </select>
+            </label>
+            <div className="lookbook-search-actions">
+              <button type="button" className="saved-filter" aria-pressed={savedOnly} onClick={event => applySearch(event.currentTarget.form, !savedOnly)}>Saved ({saved.length})</button>
+              <button type="submit" className="lookbook-search-submit">Find pets</button>
+            </div>
+          </form>
+        </div>
         <header className="lookbook-heading flex items-end justify-between gap-4">
-          <h2 id="lookbook-title">Pets available <em>for adoption</em></h2>
+          <h2 id="lookbook-title">Pets available for adoption</h2>
           <p className="lookbook-meta" role="status">{String(shown.length).padStart(2, '0')} {shown.length === 1 ? 'companion' : 'companions'}</p>
         </header>
-        <div className="lookbook-filters">
-          <div className="species-tabs flex flex-wrap" role="group" aria-label="Filter by species">
-            {speciesList.map(option => (
-              <button type="button" key={option} aria-pressed={species === option} onClick={() => setSpecies(option)}>
-                {option}<sup>{option === 'All' ? available.length : available.filter(pet => pet.species === option).length}</sup>
-              </button>
-            ))}
-          </div>
-          <div className="lookbook-options flex items-center gap-5">
-            <select aria-label="Filter by city" value={city} onChange={event => setCity(event.target.value)}>
-              <option value="">All Cities</option>
-              {cities.map(option => <option key={option}>{option}</option>)}
-            </select>
-            <button type="button" className="saved-filter" aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)}>Saved ({saved.length})</button>
-          </div>
-        </div>
         {shown.length ? (
-          <ul className="lookbook-grid grid grid-cols-1 md:grid-cols-3">
+          <ul className="lookbook-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map(pet => {
               const isSaved = saved.includes(pet.id);
               return (
-                <li key={pet.id} className="lookbook-item">
-                  <div className="flex items-center justify-between">
-                    <span className="lookbook-meta">No. {pet.id}</span>
-                    <button type="button" className="save-pet" aria-pressed={isSaved} aria-label={'Save ' + pet.name} onClick={() => toggleSaved(pet.id)}>
-                      <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.9a5.1 5.1 0 0 0-7.2 0L12 6.5l-1.6-1.6a5.1 5.1 0 0 0-7.2 7.2l1.6 1.6 7.2 7.2 7.2-7.2 1.6-1.6a5.1 5.1 0 0 0 0-7.2Z" /></svg>
-                    </button>
-                  </div>
+                <li key={pet.id} className="lookbook-item relative">
                   <button type="button" className="lookbook-story group block w-full text-left" aria-label={'View ' + pet.name + '’s story'} onClick={() => openPet(pet)}>
-                    <span className={'lookbook-frame block aspect-[4/5] overflow-hidden ' + (['02', '04', '06'].includes(pet.id) ? 'is-arch' : '')}>
+                    <span className="lookbook-frame block overflow-hidden">
                       <img className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105" src={imagePath(pet)} alt="" loading="lazy" width="480" height="600" />
                       <span className="frame-caption">View Story →</span>
                     </span>
-                    <span className="lookbook-name block">{pet.name}</span>
+                    <span className="lookbook-name flex items-baseline justify-between gap-2">
+                      {pet.name}<span className="lookbook-meta">No. {pet.id}</span>
+                    </span>
                     <span className="lookbook-details flex justify-between gap-2"><span>{pet.species} · {pet.age}</span><span>{pet.city}</span></span>
+                  </button>
+                  <button type="button" className="save-pet" aria-pressed={isSaved} aria-label={'Save ' + pet.name} onClick={() => toggleSaved(pet.id)}>
+                    <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.9a5.1 5.1 0 0 0-7.2 0L12 6.5l-1.6-1.6a5.1 5.1 0 0 0-7.2 7.2l1.6 1.6 7.2 7.2 7.2-7.2 1.6-1.6a5.1 5.1 0 0 0 0-7.2Z" /></svg>
                   </button>
                 </li>
               );
