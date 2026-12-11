@@ -147,6 +147,35 @@ Documentation consulted for this deployment:
 - [Networking in Compose](https://docs.docker.com/compose/how-tos/networking/)
 - [Control startup order and health checks](https://docs.docker.com/compose/how-tos/startup-order/)
 
+## Frontend integration
+
+The React app in `../frontend/` now calls the real services instead of using
+mock pet data. Start the backend first (at minimum `pet-service`,
+`adoption-service` and `rescue-service`), then:
+
+```shell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173/`. Vite proxies API calls to the right service, so
+the browser never needs CORS:
+
+| Frontend path | Target |
+|---|---|
+| `/api/pets`, `/api/species`, `/api/breeds` | `http://127.0.0.1:8082` |
+| `/api/adopters`, `/api/adoption-requests` | `http://127.0.0.1:8083` |
+| `/api/rescue-reports` | `http://127.0.0.1:8081` |
+
+The adoption form creates an adopter and then an adoption request. Reusing the
+same email returns the existing adopter, so resubmitting does not hit the unique
+email constraint. The rescue form on the home page now creates a real report.
+
+For a production build, run `npm run build` and serve `../frontend/dist` behind
+a reverse proxy that applies the same path routing, or set `VITE_API_BASE` to a
+gateway origin. `npm run preview` uses the same proxy table for a local check.
+
 ## Main API workflow
 
 1. Submit a report: `POST /api/rescue-reports` on port 8081 with

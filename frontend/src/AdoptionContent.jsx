@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { api } from './api';
 
-const speciesLinks = [
+const fallbackSpecies = [
   ['Dog', 'Dogs', 'biscuit'],
   ['Cat', 'Cats', 'mochi'],
   ['Rabbit', 'Rabbits', 'clover'],
@@ -8,6 +9,20 @@ const speciesLinks = [
   ['Hamster', 'Hamsters', 'peanut'],
   ['Tortoise', 'Tortoises', 'pebble'],
 ];
+
+const speciesPhotos = {
+  dog: 'biscuit', chó: 'biscuit',
+  cat: 'mochi', mèo: 'mochi',
+  rabbit: 'clover', thỏ: 'clover',
+  bird: 'pip', chim: 'pip',
+  hamster: 'peanut', 'chuột hamster': 'peanut',
+  tortoise: 'pebble', rùa: 'pebble',
+};
+
+const speciesLabels = {
+  dog: 'Dogs', cat: 'Cats', rabbit: 'Rabbits',
+  bird: 'Birds', hamster: 'Hamsters', tortoise: 'Tortoises',
+};
 
 const rescueStages = [
   ['A concern is reported', 'A member of the public sends the animal’s location and a description of its condition.'],
@@ -22,18 +37,68 @@ const guides = [
 ];
 
 const questions = [
-  ['Can I adopt pets other than dogs and cats?', 'Yes. Browse the categories to see rabbits, birds, small mammals and reptiles in the demo catalog.'],
+  ['Can I adopt pets other than dogs and cats?', 'Yes. Browse the categories to see rabbits, birds, small mammals and reptiles in the adoption directory.'],
   ['What happens after I apply?', 'The shelter reviews the application, asks any follow-up questions and arranges a meeting before confirming adoption.'],
-  ['How do I report a pet that needs help?', 'Use Report a rescue to share the animal’s location and condition. The form on this page simulates the reporting flow.'],
+  ['How do I report a pet that needs help?', 'Use Report a rescue to share the animal’s location and condition. The report goes straight to the rescue service.'],
 ];
 
+function photoFor(name) {
+  return speciesPhotos[name.toLowerCase()] || 'pet-lineup';
+}
+
 export function AdoptionContent() {
-  const [submitted, setSubmitted] = useState(false);
+  const [speciesLinks, setSpeciesLinks] = useState(fallbackSpecies);
+  const [submitted, setSubmitted] = useState(null);
+  const [submitError, setSubmitError] = useState('');
+  const [sending, setSending] = useState(false);
   const dialog = useRef(null);
 
+  useEffect(() => {
+    let cancelled = false;
+    api.getSpecies()
+      .then(rows => {
+        if (cancelled || !rows.length) return;
+        setSpeciesLinks(rows.map(item => [
+          item.name,
+          speciesLabels[item.name.toLowerCase()] || item.name,
+          photoFor(item.name),
+        ]));
+      })
+      .catch(() => {
+        // Keep the fallback categories when the API is unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   function openRescue() {
-    setSubmitted(false);
+    setSubmitted(null);
+    setSubmitError('');
     dialog.current.showModal();
+  }
+
+  async function submitRescue(event) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const animalType = data.get('animalType').trim();
+    const location = data.get('location').trim();
+    const condition = data.get('condition').trim();
+    setSending(true);
+    setSubmitError('');
+
+    try {
+      const report = await api.createRescueReport({
+        description: animalType + ': ' + condition,
+        location,
+        initialCondition: condition,
+      });
+      setSubmitted(report);
+    } catch (error) {
+      setSubmitError(error.message || 'Could not send the report.');
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -46,7 +111,7 @@ export function AdoptionContent() {
         <ul className="home-species-grid">
           {speciesLinks.map(([species, label, photo]) => (
             <li key={species}>
-              <a href={'/adopt/?species=' + species}>
+              <a href={'/adopt/?species=' + encodeURIComponent(species)}>
                 <img src={'/pets/' + photo + '.webp'} alt="" loading="lazy" />
                 <span>{label}</span>
               </a>
@@ -117,12 +182,20 @@ export function AdoptionContent() {
           <h2 id="rescue-panel-title">Report a rescue</h2>
           <form method="dialog"><button type="submit" className="close-dialog" aria-label="Close dialog">×</button></form>
         </div>
-        {submitted ? <p role="status">Demo submitted. The information was entered for this preview only.</p> : (
-          <form className="request-form" onSubmit={event => { event.preventDefault(); setSubmitted(true); }}>
+        {submitted ? (
+          <p role="status">
+            Report #{submitted.id} received. Status: {submitted.status}.
+            The rescue team will review it.
+          </p>
+        ) : (
+          <form className="request-form" onSubmit={submitRescue}>
             <label>Animal type<input required name="animalType" placeholder="For example, a rabbit" /></label>
             <label>Location<input required name="location" /></label>
             <label>Condition<textarea required name="condition" rows="3" /></label>
-            <button className="primary-cta rounded-full" type="submit">Submit demo report</button>
+            {submitError ? <p className="form-error" role="alert">{submitError}</p> : null}
+            <button className="primary-cta rounded-full" type="submit" disabled={sending}>
+              {sending ? 'Sending…' : 'Submit report'}
+            </button>
           </form>
         )}
       </dialog>

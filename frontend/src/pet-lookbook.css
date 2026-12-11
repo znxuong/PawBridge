@@ -107,6 +107,8 @@
 .drawer-request label span, .drawer-request p { color: var(--taupe); }
 .drawer-request input, .drawer-request textarea { display: block; min-height: 35px; width: 100%; border-bottom: 1px solid #b7a99c; background: transparent; padding: 5px 2px; }
 .drawer-request button { justify-self: start; background: var(--coffee); color: var(--paper); padding: 11px 18px; }
+.drawer-request button:disabled { opacity: .6; cursor: wait; }
+.drawer-request .form-error { color: #9f2d1c; margin-top: 0; font-size: .85rem; }
 .drawer-request p { margin-top: 10px; }
 
 @media (max-width: 600px) {

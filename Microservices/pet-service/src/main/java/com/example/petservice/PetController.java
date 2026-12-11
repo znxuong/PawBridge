@@ -45,9 +45,17 @@ public class PetController {
                 input.description(), input.rescueReportId()));
     }
 
+    @GetMapping("/species")
+    public List<Species> allSpecies() { return species.findAll(); }
+
     @PostMapping("/species")
     @ResponseStatus(HttpStatus.CREATED)
     public Species addSpecies(@Valid @RequestBody NameInput input) { return species.save(new Species(input.name())); }
+
+    @GetMapping("/breeds")
+    public List<Breed> allBreeds(@RequestParam(required = false) Long speciesId) {
+        return speciesId == null ? breeds.findAll() : breeds.findBySpeciesId(speciesId);
+    }
 
     @PostMapping("/breeds")
     @ResponseStatus(HttpStatus.CREATED)

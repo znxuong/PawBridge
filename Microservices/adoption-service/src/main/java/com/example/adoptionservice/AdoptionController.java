@@ -46,7 +46,10 @@ public class AdoptionController {
     @PostMapping("/adopters")
     @ResponseStatus(HttpStatus.CREATED)
     public Adopter createAdopter(@Valid @RequestBody AdopterInput input) {
-        return adopters.save(new Adopter(input.fullName(), input.email(), input.phone(), input.address()));
+        // The public form may be submitted more than once with the same email.
+        // Reuse the existing adopter so a unique-email constraint does not turn into a 500.
+        return adopters.findByEmail(input.email())
+                .orElseGet(() -> adopters.save(new Adopter(input.fullName(), input.email(), input.phone(), input.address())));
     }
 
     @PostMapping("/adoption-requests")

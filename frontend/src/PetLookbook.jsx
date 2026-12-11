@@ -1,42 +1,83 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { api } from './api';
 import './pet-lookbook.css';
 
-const pets = [
-  { id: '01', name: 'Biscuit', species: 'Dog', age: '2 years', city: 'Ho Chi Minh City', temperament: 'Playful, easygoing', story: 'Biscuit likes a good walk followed by a quiet afternoon. Give him time to sniff his way around a new neighborhood and he’ll happily settle beside you when you get home.' },
-  { id: '02', name: 'Mochi', species: 'Cat', age: '1 year', city: 'Ho Chi Minh City', temperament: 'Curious, gentle', story: 'Mochi has a soft spot for sunny windows and the quiet company of a person nearby. She likes to come over in her own time, often just as you sit down with a book.' },
-  { id: '03', name: 'Clover', species: 'Rabbit', age: '2 years', city: 'Da Nang', temperament: 'Cautious, inquisitive', story: 'Clover likes to investigate things at ground level. A cardboard tunnel and a safe stretch of floor to hop across will keep this little explorer busy.' },
-  { id: '04', name: 'Pip', species: 'Bird', age: '2 years', city: 'Ha Noi', temperament: 'Alert, active', story: 'Pip spends the morning moving from perch to perch. A home with room for supervised flight and people who enjoy a bit of chatter would suit this little budgie.' },
-  { id: '05', name: 'Peanut', species: 'Hamster', age: '8 months', city: 'Ha Noi', temperament: 'Quiet, independent', story: 'Peanut gets to work around dusk, digging deep into fresh bedding and checking every corner for a hidden snack. During the day, a quiet place to sleep is all she asks for.' },
-  { id: '06', name: 'Pebble', species: 'Tortoise', age: '4 years', city: 'Da Nang', temperament: 'Calm, deliberate', story: 'Pebble likes to make the rounds of a familiar enclosure. An adopter who can set up the right habitat and keep a steady care routine will be a good match.' },
-];
-
-const cities = [...new Set(pets.map(pet => pet.city))];
-const speciesList = [...new Set(pets.map(pet => pet.species))];
 const savedKey = 'pawbridge.saved-pets';
-const imagePath = pet => '/pets/' + pet.name.toLowerCase() + '.webp';
+const petPhotos = new Set(['biscuit', 'mochi', 'clover', 'pip', 'peanut', 'pebble']);
+const statusLabels = { AVAILABLE: 'Available', RESERVED: 'Reserved', ADOPTED: 'Adopted' };
+
+function imagePath(pet) {
+  const name = pet.name.toLowerCase();
+  return petPhotos.has(name) ? '/pets/' + name + '.webp' : '/pets/pet-lineup.webp';
+}
 
 function readSaved() {
   try {
     const stored = JSON.parse(localStorage.getItem(savedKey));
-    return Array.isArray(stored) ? pets.filter(pet => stored.includes(pet.id)).map(pet => pet.id) : [];
+    return Array.isArray(stored)
+      ? stored.map(Number).filter(Number.isFinite)
+      : [];
   } catch {
     return [];
   }
 }
 
-function getInitialSpecies() {
-  const requested = new URLSearchParams(window.location.search).get('species');
-  return speciesList.includes(requested) ? requested : 'All';
-}
-
 export function PetLookbook() {
-  const [species, setSpecies] = useState(getInitialSpecies);
-  const [city, setCity] = useState('');
+  const [pets, setPets] = useState([]);
+  const [speciesList, setSpeciesList] = useState([]);
+  const [breedList, setBreedList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [species, setSpecies] = useState('All');
+  const [breed, setBreed] = useState('');
   const [savedOnly, setSavedOnly] = useState(false);
   const [saved, setSaved] = useState(readSaved);
   const [selected, setSelected] = useState(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(null);
+  const [submitError, setSubmitError] = useState('');
+  const [sending, setSending] = useState(false);
   const drawer = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadError('');
+
+    Promise.all([api.getPets(), api.getSpecies(), api.getBreeds()])
+      .then(([petRows, speciesRows, breedRows]) => {
+        if (cancelled) return;
+
+        const speciesById = new Map(speciesRows.map(item => [item.id, item.name]));
+        const breedById = new Map(breedRows.map(item => [item.id, item.name]));
+        const normalized = petRows.map(pet => ({
+          id: pet.id,
+          name: pet.name,
+          species: speciesById.get(pet.speciesId) || 'Other',
+          breed: breedById.get(pet.breedId) || '',
+          status: pet.status,
+          story: pet.description || 'This pet does not have a story yet.',
+        }));
+
+        setPets(normalized);
+        setSpeciesList([...new Set(normalized.map(pet => pet.species))].sort());
+        setBreedList([...new Set(normalized.map(pet => pet.breed).filter(Boolean))].sort());
+
+        const requested = new URLSearchParams(window.location.search).get('species');
+        const names = new Set(normalized.map(pet => pet.species));
+        setSpecies(requested && names.has(requested) ? requested : 'All');
+      })
+      .catch(error => {
+        if (!cancelled) setLoadError(error.message || 'Could not load pets.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   useEffect(() => {
     try {
@@ -46,16 +87,20 @@ export function PetLookbook() {
     }
   }, [saved]);
 
-  const available = pets.filter(pet => (!city || pet.city === city) && (!savedOnly || saved.includes(pet.id)));
+  const available = pets.filter(pet =>
+    (!breed || pet.breed === breed) && (!savedOnly || saved.includes(pet.id)));
   const shown = available.filter(pet => species === 'All' || pet.species === species);
 
   function toggleSaved(id) {
-    setSaved(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+    setSaved(current => current.includes(id)
+      ? current.filter(item => item !== id)
+      : [...current, id]);
   }
 
   function openPet(pet) {
     setSelected(pet);
-    setSubmitted(false);
+    setSubmitted(null);
+    setSubmitError('');
     drawer.current.scrollTop = 0;
     drawer.current.showModal();
   }
@@ -63,8 +108,33 @@ export function PetLookbook() {
   function applySearch(form, savedResults) {
     const filters = new FormData(form);
     setSpecies(filters.get('species'));
-    setCity(filters.get('city'));
+    setBreed(filters.get('breed'));
     setSavedOnly(savedResults);
+  }
+
+  async function submitRequest(event) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setSending(true);
+    setSubmitError('');
+
+    try {
+      const adopter = await api.createAdopter({
+        fullName: data.get('fullName').trim(),
+        email: data.get('email').trim(),
+        phone: data.get('phone').trim(),
+        address: data.get('address').trim() || null,
+      });
+      const adoption = await api.createAdoptionRequest({
+        petId: selected.id,
+        adopterId: adopter.id,
+      });
+      setSubmitted(adoption);
+    } catch (error) {
+      setSubmitError(error.message || 'Could not send the request.');
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -74,16 +144,16 @@ export function PetLookbook() {
           <form className="lookbook-search" aria-label="Find pets" onSubmit={event => { event.preventDefault(); applySearch(event.currentTarget, false); }}>
             <label>
               <span>Pet type</span>
-              <select name="species" defaultValue={species}>
+              <select name="species" defaultValue={species} key={'species-' + species}>
                 <option value="All">All pets</option>
                 {speciesList.map(option => <option key={option}>{option}</option>)}
               </select>
             </label>
             <label>
-              <span>Location</span>
-              <select name="city">
-                <option value="">All cities</option>
-                {cities.map(option => <option key={option}>{option}</option>)}
+              <span>Breed</span>
+              <select name="breed" defaultValue={breed} key={'breed-' + breed}>
+                <option value="">All breeds</option>
+                {breedList.map(option => <option key={option}>{option}</option>)}
               </select>
             </label>
             <div className="lookbook-search-actions">
@@ -96,7 +166,17 @@ export function PetLookbook() {
           <h2 id="lookbook-title">Pets available for adoption</h2>
           <p className="lookbook-meta" role="status">{String(shown.length).padStart(2, '0')} {shown.length === 1 ? 'companion' : 'companions'}</p>
         </header>
-        {shown.length ? (
+
+        {loading ? <p className="lookbook-empty" role="status">Loading companions…</p> : null}
+
+        {!loading && loadError ? (
+          <div className="lookbook-empty" role="alert">
+            <p>{loadError}</p>
+            <button type="button" className="lookbook-search-submit" onClick={() => setReloadKey(key => key + 1)}>Try again</button>
+          </div>
+        ) : null}
+
+        {!loading && !loadError && shown.length ? (
           <ul className="lookbook-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map(pet => {
               const isSaved = saved.includes(pet.id);
@@ -110,7 +190,10 @@ export function PetLookbook() {
                     <span className="lookbook-name flex items-baseline justify-between gap-2">
                       {pet.name}<span className="lookbook-meta">No. {pet.id}</span>
                     </span>
-                    <span className="lookbook-details flex justify-between gap-2"><span>{pet.species} · {pet.age}</span><span>{pet.city}</span></span>
+                    <span className="lookbook-details flex justify-between gap-2">
+                      <span>{pet.species}{pet.breed ? ' · ' + pet.breed : ''}</span>
+                      <span>{statusLabels[pet.status] || pet.status}</span>
+                    </span>
                   </button>
                   <button type="button" className="save-pet" aria-pressed={isSaved} aria-label={'Save ' + pet.name} onClick={() => toggleSaved(pet.id)}>
                     <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.9a5.1 5.1 0 0 0-7.2 0L12 6.5l-1.6-1.6a5.1 5.1 0 0 0-7.2 7.2l1.6 1.6 7.2 7.2 7.2-7.2 1.6-1.6a5.1 5.1 0 0 0 0-7.2Z" /></svg>
@@ -119,7 +202,15 @@ export function PetLookbook() {
               );
             })}
           </ul>
-        ) : <p className="lookbook-empty">{savedOnly ? 'No saved pets match these filters.' : 'No companions match these filters.'}</p>}
+        ) : null}
+
+        {!loading && !loadError && !pets.length ? (
+          <p className="lookbook-empty">No pets are available right now. Please check back later.</p>
+        ) : null}
+
+        {!loading && !loadError && pets.length > 0 && !shown.length ? (
+          <p className="lookbook-empty">{savedOnly ? 'No saved pets match these filters.' : 'No companions match these filters.'}</p>
+        ) : null}
       </div>
 
       <dialog ref={drawer} aria-labelledby="lookbook-pet-title" className="lookbook-drawer">
@@ -133,19 +224,29 @@ export function PetLookbook() {
             <h2 id="lookbook-pet-title">{selected.name}</h2>
             <p className="drawer-story">{selected.story}</p>
             <dl className="drawer-facts grid grid-cols-2">
-              <div><dt>Age</dt><dd>{selected.age}</dd></div>
-              <div><dt>Location</dt><dd>{selected.city}</dd></div>
-              <div><dt>Temperament</dt><dd>{selected.temperament}</dd></div>
-              <div><dt>Vaccinated</dt><dd>Not reported</dd></div>
+              <div><dt>Species</dt><dd>{selected.species}</dd></div>
+              <div><dt>Breed</dt><dd>{selected.breed || 'Not reported'}</dd></div>
+              <div><dt>Status</dt><dd>{statusLabels[selected.status] || selected.status}</dd></div>
+              <div><dt>Pet ID</dt><dd>#{selected.id}</dd></div>
             </dl>
             <section className="drawer-request" aria-labelledby="adoption-request-title">
               <h3 id="adoption-request-title">Request to Adopt</h3>
-              {submitted ? <p role="status">Demo request completed. No information was sent.</p> : (
-                <form key={selected.id} onSubmit={event => { event.preventDefault(); setSubmitted(true); }}>
-                  <label>Full Name<input required name="name" autoComplete="name" /></label>
-                  <label>Phone or Email<input required name="contact" /></label>
-                  <label>Short Note <span>(optional)</span><textarea name="note" rows="2" /></label>
-                  <button type="submit">Submit request</button>
+
+              {selected.status !== 'AVAILABLE' ? (
+                <p role="status">This pet is no longer accepting new requests.</p>
+              ) : submitted ? (
+                <p role="status">
+                  Request #{submitted.id} sent. Status: {submitted.status}.
+                  The shelter will review it and contact you.
+                </p>
+              ) : (
+                <form key={selected.id} onSubmit={submitRequest}>
+                  <label>Full Name<input required name="fullName" autoComplete="name" /></label>
+                  <label>Email<input required type="email" name="email" autoComplete="email" /></label>
+                  <label>Phone<input required name="phone" autoComplete="tel" /></label>
+                  <label>Address <span>(optional)</span><input name="address" autoComplete="street-address" /></label>
+                  {submitError ? <p className="form-error" role="alert">{submitError}</p> : null}
+                  <button type="submit" disabled={sending}>{sending ? 'Sending…' : 'Submit request'}</button>
                 </form>
               )}
             </section>

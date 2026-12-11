@@ -80,6 +80,8 @@ button { cursor: pointer; }
 .request-form label { display: grid; gap: 5px; font-weight: 600; }
 .request-form input, .request-form textarea { width: 100%; min-height: 44px; border: 1px solid #a99589; border-radius: 8px; padding: 8px 10px; font-weight: 400; }
 .request-form .primary-cta { justify-self: start; margin-top: 0; }
+.request-form .primary-cta:disabled { opacity: .6; cursor: wait; }
+.request-form .form-error { color: #9f2d1c; font-weight: 500; margin: 0; }
 
 @media (max-width: 767px) {
   .site-header { grid-template-columns: 1fr auto; }
