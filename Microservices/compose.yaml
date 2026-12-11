@@ -1,0 +1,129 @@
+name: pawmate
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Copy .env.example to .env and set the local RabbitMQ user}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Copy .env.example to .env and set a local RabbitMQ password}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - pawmate-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  pet-service:
+    build:
+      context: .
+      dockerfile: pet-service/Dockerfile
+    ports:
+      - "127.0.0.1:8082:8082"
+    volumes:
+      - pet-data:/app/data
+    networks:
+      - pawmate-network
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8082/api/pets"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    restart: unless-stopped
+
+  rescue-service:
+    build:
+      context: .
+      dockerfile: rescue-service/Dockerfile
+    environment:
+      PET_SERVICE_URL: http://pet-service:8082
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - rescue-data:/app/data
+    networks:
+      - pawmate-network
+    depends_on:
+      pet-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8081/api/rescue-reports"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    restart: unless-stopped
+
+  adoption-service:
+    build:
+      context: .
+      dockerfile: adoption-service/Dockerfile
+    environment:
+      PET_SERVICE_URL: http://pet-service:8082
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:?Copy .env.example to .env and set the local RabbitMQ user}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:?Copy .env.example to .env and set a local RabbitMQ password}
+    ports:
+      - "127.0.0.1:8083:8083"
+    volumes:
+      - adoption-data:/app/data
+    networks:
+      - pawmate-network
+    depends_on:
+      pet-service:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8083/api/adoption-requests"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:?Copy .env.example to .env and set the local RabbitMQ user}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:?Copy .env.example to .env and set a local RabbitMQ password}
+    ports:
+      - "127.0.0.1:8084:8084"
+    volumes:
+      - notification-data:/app/data
+    networks:
+      - pawmate-network
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8084/api/notifications"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    restart: unless-stopped
+
+networks:
+  pawmate-network:
+    driver: bridge
+
+volumes:
+  rabbitmq-data:
+  rescue-data:
+  pet-data:
+  adoption-data:
+  notification-data:
