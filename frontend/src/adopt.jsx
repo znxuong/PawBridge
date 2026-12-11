@@ -6,7 +6,7 @@ import './styles.css';
 
 createRoot(document.getElementById('root')).render(
   <>
-    <SiteHeader adoptionPage />
+    <div className="adopt-nav"><SiteHeader adoptionPage /></div>
     <main><PetLookbook /></main>
     <SiteFooter />
   </>

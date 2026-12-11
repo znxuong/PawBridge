@@ -117,3 +117,14 @@ Các service Spring Boot đăng ký với Eureka và được build, triển kha
 - **Lab 1-chuong1.docx:** Bài thực hành Product Service và Order Service minh họa cách phân dữ liệu và gọi API giữa hai service. PawBridge áp dụng cách phân tích này cho nghiệp vụ cứu hộ và nhận nuôi. Java 21 được chọn theo cấu hình mẫu của lab.
 - **Ảnh yêu cầu đồ án và mô hình tham khảo:** Checklist cuối môn định hướng công nghệ. Sơ đồ bán hàng dùng Java 11, Zuul và Ribbon làm ví dụ kiến trúc. Thiết kế PawBridge chọn Spring Cloud Gateway, Spring Cloud LoadBalancer và RabbitMQ.
 - [Mẫu giao diện Pet Adoption Website của Laiba Farooq](https://dribbble.com/shots/25444261-Pet-Adoption-Website)
+
+Website Cứu hộ và Nhận nuôi thú cưng phù hợp với Microservices vì:
+1. Nghiệp vụ độc lập: Quản lý thú cưng, cứu hộ, nhận nuôi, người dùng và thông báo.
+2. Dễ mở rộng: Có thể thêm chức năng mới mà ít ảnh hưởng đến các dịch vụ khác.
+3. Dễ bảo trì: Mỗi dịch vụ được phát triển và quản lý riêng.
+4. Giao tiếp linh hoạt: Các dịch vụ kết nối qua REST API hoặc RabbitMQ.
+5. Tính thực tế: Hỗ trợ nhiều trung tâm cứu hộ hoạt động trên cùng nền tảng.
+Service	Ý nghĩa	Chức năng
+Rescue Service	Dịch vụ cứu hộ	Tiếp nhận báo cáo, quản lý quá trình cứu hộ và chăm sóc thú cưng.
+Pet Service	Dịch vụ quản lý thú cưng	Lưu thông tin, hình ảnh, sức khỏe và trạng thái thú cưng.
+Adoption Service	Dịch vụ nhận nuôi	Tiếp nhận đơn đăng ký, xét duyệt và bàn giao thú cưng.

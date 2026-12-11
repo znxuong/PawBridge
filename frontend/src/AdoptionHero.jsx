@@ -42,7 +42,9 @@ export function AdoptionHero() {
                 ))}
               </dl>
             </section>
-            <img className="pet-lineup relative block w-full" src="/pet-lineup.webp" alt="A dog, rabbit, cat, hamster, bird and tortoise together" width="2172" height="724" />
+            <div className="hero-visual relative w-full">
+              <img className="pet-lineup block w-full" src="/pet-lineup.webp" alt="A dog, rabbit, cat, hamster, bird and tortoise together" width="2172" height="724" />
+            </div>
           </section>
         </div>
         <AdoptionContent />
