@@ -1,0 +1,135 @@
+{
+  "info": {
+    "name": "PawMate Microservices",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "rescueUrl", "value": "http://127.0.0.1:8081" },
+    { "key": "petUrl", "value": "http://127.0.0.1:8082" },
+    { "key": "adoptionUrl", "value": "http://127.0.0.1:8083" }
+  ],
+  "item": [
+    {
+      "name": "Rescue Service",
+      "item": [
+        {
+          "name": "Create rescue report",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{rescueUrl}}/api/rescue-reports",
+            "body": { "mode": "raw", "raw": "{\"description\":\"Injured stray dog\",\"location\":\"District 1\",\"initialCondition\":\"Needs care\"}" }
+          }
+        },
+        {
+          "name": "Create rescue team",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{rescueUrl}}/api/rescue-teams",
+            "body": { "mode": "raw", "raw": "{\"name\":\"Team A\",\"contact\":\"0900000000\"}" }
+          }
+        },
+        {
+          "name": "Create case (replace reportId/teamId)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{rescueUrl}}/api/rescue-cases",
+            "body": { "mode": "raw", "raw": "{\"reportId\":1,\"teamId\":1}" }
+          }
+        },
+        {
+          "name": "Complete rescue (replace caseId)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{rescueUrl}}/api/rescue-cases/1/complete",
+            "body": { "mode": "raw", "raw": "{\"name\":\"Lucky\"}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pet Service",
+      "item": [
+        {
+          "name": "Create species",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{petUrl}}/api/species",
+            "body": { "mode": "raw", "raw": "{\"name\":\"Dog\"}" }
+          }
+        },
+        {
+          "name": "List pets",
+          "request": {
+            "method": "GET",
+            "url": "{{petUrl}}/api/pets?status=AVAILABLE"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Adoption Service",
+      "item": [
+        {
+          "name": "Register adopter",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{adoptionUrl}}/api/adopters",
+            "body": { "mode": "raw", "raw": "{\"fullName\":\"Nguyen Van An\",\"email\":\"an@example.com\",\"phone\":\"0900000001\",\"address\":\"District 1\"}" }
+          }
+        },
+        {
+          "name": "Apply to adopt (replace IDs)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{adoptionUrl}}/api/adoption-requests",
+            "body": { "mode": "raw", "raw": "{\"petId\":1,\"adopterId\":1}" }
+          }
+        },
+        {
+          "name": "Approve request (replace requestId)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{adoptionUrl}}/api/adoption-requests/1/review",
+            "body": { "mode": "raw", "raw": "{\"decision\":\"APPROVED\",\"comment\":\"Home checked\"}" }
+          }
+        },
+        {
+          "name": "Schedule handover (replace requestId)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{adoptionUrl}}/api/adoption-requests/1/handover",
+            "body": { "mode": "raw", "raw": "{\"scheduledAt\":\"2026-12-10T10:00:00\"}" }
+          }
+        },
+        {
+          "name": "Complete handover (replace handoverId)",
+          "request": {
+            "method": "POST",
+            "url": "{{adoptionUrl}}/api/handovers/1/complete"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notification Service",
+      "item": [
+        {
+          "name": "List asynchronously processed notifications",
+          "request": {
+            "method": "GET",
+            "url": "http://127.0.0.1:8084/api/notifications"
+          }
+        }
+      ]
+    }
+  ]
+}
