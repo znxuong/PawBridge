@@ -780,6 +780,67 @@ body.admin-body,
   display: none;
 }
 
+/* ================= CUSTOM CONFIRM & INPUT MODALS ================= */
+.adm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(24, 15, 11, 0.48);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  animation: pawFadeIn 180ms ease both;
+}
+
+.adm-modal {
+  width: min(440px, 100%);
+  background: #fff;
+  border: 1px solid var(--adm-border);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(24, 15, 11, 0.22);
+  animation: pawScaleIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.adm-modal-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.adm-modal-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.adm-modal-icon.is-danger { background: #fee2e2; color: #b91c1c; }
+.adm-modal-icon.is-primary { background: #f3e8e2; color: #4a2011; }
+
+.adm-modal h3 {
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.adm-modal p {
+  margin-top: 6px;
+  font-size: 0.88rem;
+  color: var(--adm-text-muted);
+  line-height: 1.5;
+}
+
+.adm-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
 /* ================= OVERVIEW DASHBOARD CHARTS ================= */
 .dash-grid-top {
   display: grid;

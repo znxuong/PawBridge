@@ -93,6 +93,10 @@ export function AdminDashboard() {
   const [teamForm, setTeamForm] = useState({ id: null, name: '', contact: '' });
   const [adopterForm, setAdopterForm] = useState({ id: null, fullName: '', email: '', phone: '', address: '' });
 
+  // Custom modal dialogs (replaces native browser confirm/prompt)
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [completeModal, setCompleteModal] = useState(null);
+
   const showMsg = (type, text) => {
     setBanner({ type, text });
     setTimeout(() => setBanner(curr => (curr?.text === text ? null : curr)), 5000);
@@ -196,15 +200,21 @@ export function AdminDashboard() {
     }
   }
 
-  async function handleDeleteReport(id) {
-    if (!window.confirm(isVi ? `Xóa báo cáo cứu hộ #${id}?` : `Delete rescue report #${id}?`)) return;
-    try {
-      await api.deleteRescueReport(id);
-      showMsg('ok', isVi ? `Đã xóa báo cáo cứu hộ #${id}.` : `Deleted rescue report #${id}.`);
-      loadAll();
-    } catch (e) {
-      showMsg('err', e.message);
-    }
+  function handleDeleteReport(id) {
+    setConfirmDialog({
+      title: isVi ? 'Xác nhận xóa báo cáo cứu hộ' : 'Delete Rescue Report',
+      message: isVi ? `Bạn có chắc muốn xóa báo cáo cứu hộ #${id}? Thao tác này không thể hoàn tác.` : `Are you sure you want to delete rescue report #${id}? This cannot be undone.`,
+      confirmLabel: isVi ? 'Xóa báo cáo' : 'Delete Report',
+      onConfirm: async () => {
+        try {
+          await api.deleteRescueReport(id);
+          showMsg('ok', isVi ? `Đã xóa báo cáo cứu hộ #${id}.` : `Deleted rescue report #${id}.`);
+          loadAll();
+        } catch (e) {
+          showMsg('err', e.message);
+        }
+      },
+    });
   }
 
   async function handlePetPhotoFile(event) {
@@ -263,16 +273,22 @@ export function AdminDashboard() {
     document.getElementById('pet-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  async function handleDeletePet(pet) {
-    if (!window.confirm(isVi ? `Xóa hồ sơ thú nuôi "${pet.name}" (#${pet.id})?` : `Delete pet "${pet.name}" (#${pet.id})?`)) return;
-    try {
-      await api.deletePet(pet.id);
-      if (petForm.id === pet.id) setPetForm(emptyPetForm);
-      showMsg('ok', isVi ? `Đã xóa thú nuôi "${pet.name}".` : `Deleted pet "${pet.name}".`);
-      loadAll();
-    } catch (e) {
-      showMsg('err', e.message);
-    }
+  function handleDeletePet(pet) {
+    setConfirmDialog({
+      title: isVi ? 'Xác nhận xóa thú nuôi' : 'Delete Pet Profile',
+      message: isVi ? `Bạn có chắc muốn xóa hồ sơ thú nuôi "${pet.name}" (#${pet.id}) khỏi hệ thống?` : `Are you sure you want to delete pet "${pet.name}" (#${pet.id})?`,
+      confirmLabel: isVi ? 'Xóa thú nuôi' : 'Delete Pet',
+      onConfirm: async () => {
+        try {
+          await api.deletePet(pet.id);
+          if (petForm.id === pet.id) setPetForm(emptyPetForm);
+          showMsg('ok', isVi ? `Đã xóa thú nuôi "${pet.name}".` : `Deleted pet "${pet.name}".`);
+          loadAll();
+        } catch (e) {
+          showMsg('err', e.message);
+        }
+      },
+    });
   }
 
   async function handleCreateSpecies(event) {
@@ -373,16 +389,22 @@ export function AdminDashboard() {
     }
   }
 
-  async function handleDeleteTeam(tm) {
-    if (!window.confirm(isVi ? `Xóa đội cứu hộ "${tm.name}"?` : `Delete rescue team "${tm.name}"?`)) return;
-    try {
-      await api.deleteRescueTeam(tm.id);
-      if (teamForm.id === tm.id) setTeamForm({ id: null, name: '', contact: '' });
-      showMsg('ok', isVi ? `Đã xóa đội cứu hộ "${tm.name}".` : `Deleted team "${tm.name}".`);
-      loadAll();
-    } catch (e) {
-      showMsg('err', e.message);
-    }
+  function handleDeleteTeam(tm) {
+    setConfirmDialog({
+      title: isVi ? 'Xác nhận xóa đội cứu hộ' : 'Delete Rescue Team',
+      message: isVi ? `Bạn có chắc muốn xóa đội cứu hộ "${tm.name}" (#${tm.id})?` : `Are you sure you want to delete rescue team "${tm.name}" (#${tm.id})?`,
+      confirmLabel: isVi ? 'Xóa đội' : 'Delete Team',
+      onConfirm: async () => {
+        try {
+          await api.deleteRescueTeam(tm.id);
+          if (teamForm.id === tm.id) setTeamForm({ id: null, name: '', contact: '' });
+          showMsg('ok', isVi ? `Đã xóa đội cứu hộ "${tm.name}".` : `Deleted team "${tm.name}".`);
+          loadAll();
+        } catch (e) {
+          showMsg('err', e.message);
+        }
+      },
+    });
   }
 
   async function handleSaveAdopter(event) {
@@ -413,16 +435,22 @@ export function AdminDashboard() {
     }
   }
 
-  async function handleDeleteAdopter(ad) {
-    if (!window.confirm(isVi ? `Xóa người dùng "${ad.fullName}" (#${ad.id})?` : `Delete adopter "${ad.fullName}" (#${ad.id})?`)) return;
-    try {
-      await api.deleteAdopter(ad.id);
-      if (adopterForm.id === ad.id) setAdopterForm({ id: null, fullName: '', email: '', phone: '', address: '' });
-      showMsg('ok', isVi ? `Đã xóa người dùng "${ad.fullName}".` : `Deleted adopter "${ad.fullName}".`);
-      loadAll();
-    } catch (e) {
-      showMsg('err', e.message);
-    }
+  function handleDeleteAdopter(ad) {
+    setConfirmDialog({
+      title: isVi ? 'Xác nhận xóa người dùng' : 'Delete Adopter',
+      message: isVi ? `Bạn có chắc muốn xóa người dùng "${ad.fullName}" (#${ad.id})?` : `Are you sure you want to delete adopter "${ad.fullName}" (#${ad.id})?`,
+      confirmLabel: isVi ? 'Xóa người dùng' : 'Delete Adopter',
+      onConfirm: async () => {
+        try {
+          await api.deleteAdopter(ad.id);
+          if (adopterForm.id === ad.id) setAdopterForm({ id: null, fullName: '', email: '', phone: '', address: '' });
+          showMsg('ok', isVi ? `Đã xóa người dùng "${ad.fullName}".` : `Deleted adopter "${ad.fullName}".`);
+          loadAll();
+        } catch (e) {
+          showMsg('err', e.message);
+        }
+      },
+    });
   }
 
   async function handleCreateCase(event) {
@@ -438,17 +466,28 @@ export function AdminDashboard() {
     }
   }
 
-  async function handleCompleteCase(caseId) {
-    const petName = window.prompt(
-      isVi ? 'Nhập tên thú nuôi để tạo hồ sơ nhận nuôi (gọi pet-service qua OpenFeign):' : 'Enter pet name to publish via OpenFeign:',
-      'Lucky',
-    );
-    if (!petName || !petName.trim()) return;
-    const defaultSpecies = species[0]?.id || null;
-    const defaultBreed = breeds.find(b => b.speciesId === defaultSpecies)?.id || null;
+  function handleCompleteCase(caseId) {
+    setCompleteModal({
+      caseId,
+      petName: '',
+      speciesId: species[0]?.id ? String(species[0].id) : '',
+    });
+  }
+
+  async function submitCompleteCase(event) {
+    event.preventDefault();
+    if (!completeModal) return;
+    const name = completeModal.petName.trim();
+    if (name.length < 2) {
+      showMsg('err', isVi ? 'Tên thú nuôi phải ít nhất 2 ký tự.' : 'Pet name must be at least 2 characters.');
+      return;
+    }
+    const spId = completeModal.speciesId ? Number(completeModal.speciesId) : null;
+    const defaultBreed = breeds.find(b => b.speciesId === spId)?.id || null;
     try {
-      await api.completeRescueCase(caseId, { name: petName.trim(), speciesId: defaultSpecies, breedId: defaultBreed });
-      showMsg('ok', isVi ? `Hoàn tất ca #${caseId} và đã tạo hồ sơ "${petName.trim()}" bên Pet Service!` : `Completed case #${caseId} and created "${petName.trim()}" in Pet Service!`);
+      await api.completeRescueCase(completeModal.caseId, { name, speciesId: spId, breedId: defaultBreed });
+      showMsg('ok', isVi ? `Hoàn tất ca #${completeModal.caseId} và đã tạo hồ sơ "${name}" bên Pet Service!` : `Completed case #${completeModal.caseId} and created "${name}" in Pet Service!`);
+      setCompleteModal(null);
       loadAll();
     } catch (err) {
       showMsg('err', err.message);
@@ -1312,6 +1351,96 @@ export function AdminDashboard() {
           </div>
         </main>
       </div>
+
+      {/* CUSTOM CONFIRM MODAL (NO NATIVE BROWSER POPUP) */}
+      {confirmDialog ? (
+        <div
+          className="adm-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-modal-title"
+          onClick={() => setConfirmDialog(null)}
+        >
+          <div className="adm-modal" onClick={e => e.stopPropagation()}>
+            <div className="adm-modal-head">
+              <div className="adm-modal-icon is-danger"><Icon name="shield" size={20} /></div>
+              <div>
+                <h3 id="confirm-modal-title">{confirmDialog.title}</h3>
+                <p>{confirmDialog.message}</p>
+              </div>
+            </div>
+            <div className="adm-modal-footer">
+              <button type="button" className="adm-btn" onClick={() => setConfirmDialog(null)}>
+                {isVi ? 'Hủy bỏ' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                className="adm-btn adm-btn-danger"
+                style={{ background: '#b91c1c', borderColor: '#b91c1c', color: '#fff' }}
+                onClick={async () => {
+                  const fn = confirmDialog.onConfirm;
+                  setConfirmDialog(null);
+                  await fn();
+                }}
+              >
+                {confirmDialog.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* CUSTOM COMPLETE RESCUE CASE MODAL */}
+      {completeModal ? (
+        <div
+          className="adm-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="complete-modal-title"
+          onClick={() => setCompleteModal(null)}
+        >
+          <div className="adm-modal" onClick={e => e.stopPropagation()}>
+            <div className="adm-modal-head">
+              <div className="adm-modal-icon is-primary"><Icon name="paw" size={20} /></div>
+              <div>
+                <h3 id="complete-modal-title">
+                  {isVi ? `Hoàn tất ca cứu hộ #${completeModal.caseId}` : `Complete Rescue Case #${completeModal.caseId}`}
+                </h3>
+                <p>{isVi ? 'Nhập thông tin thú nuôi để tự động tạo hồ sơ nhận nuôi bên Pet Service.' : 'Enter pet details to publish a new adoption profile in Pet Service.'}</p>
+              </div>
+            </div>
+            <form className="adm-form" style={{ marginTop: 14 }} onSubmit={submitCompleteCase} noValidate>
+              <label>
+                {isVi ? 'Tên thú nuôi *' : 'Pet name *'}
+                <input
+                  autoFocus
+                  value={completeModal.petName}
+                  onChange={e => setCompleteModal(m => ({ ...m, petName: e.target.value }))}
+                  placeholder="VD: Lucky"
+                />
+              </label>
+              <label>
+                {isVi ? 'Loài' : 'Species'}
+                <select
+                  value={completeModal.speciesId}
+                  onChange={e => setCompleteModal(m => ({ ...m, speciesId: e.target.value }))}
+                >
+                  <option value="">— {isVi ? 'Chọn loài' : 'Select species'} —</option>
+                  {species.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </label>
+              <div className="adm-modal-footer">
+                <button type="button" className="adm-btn" onClick={() => setCompleteModal(null)}>
+                  {isVi ? 'Hủy bỏ' : 'Cancel'}
+                </button>
+                <button type="submit" className="adm-btn adm-btn-success">
+                  {isVi ? 'Hoàn tất & Tạo hồ sơ' : 'Complete & Publish'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
