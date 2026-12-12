@@ -1,6 +1,22 @@
 name: pawmate
 
 services:
+  eureka-server:
+    build:
+      context: .
+      dockerfile: eureka-server/Dockerfile
+    ports:
+      - "127.0.0.1:8761:8761"
+    networks:
+      - pawmate-network
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8761/eureka/apps"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
   rabbitmq:
     image: rabbitmq:3.13-management
     environment:
@@ -25,12 +41,17 @@ services:
     build:
       context: .
       dockerfile: pet-service/Dockerfile
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
     ports:
       - "127.0.0.1:8082:8082"
     volumes:
       - pet-data:/app/data
     networks:
       - pawmate-network
+    depends_on:
+      eureka-server:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8082/api/pets"]
       interval: 10s
@@ -44,7 +65,7 @@ services:
       context: .
       dockerfile: rescue-service/Dockerfile
     environment:
-      PET_SERVICE_URL: http://pet-service:8082
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
     ports:
       - "127.0.0.1:8081:8081"
     volumes:
@@ -52,6 +73,8 @@ services:
     networks:
       - pawmate-network
     depends_on:
+      eureka-server:
+        condition: service_healthy
       pet-service:
         condition: service_healthy
     healthcheck:
@@ -67,7 +90,7 @@ services:
       context: .
       dockerfile: adoption-service/Dockerfile
     environment:
-      PET_SERVICE_URL: http://pet-service:8082
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
       RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:?Copy .env.example to .env and set the local RabbitMQ user}
@@ -79,6 +102,8 @@ services:
     networks:
       - pawmate-network
     depends_on:
+      eureka-server:
+        condition: service_healthy
       pet-service:
         condition: service_healthy
       rabbitmq:
@@ -96,6 +121,7 @@ services:
       context: .
       dockerfile: notification-service/Dockerfile
     environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
       RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:?Copy .env.example to .env and set the local RabbitMQ user}
@@ -107,6 +133,8 @@ services:
     networks:
       - pawmate-network
     depends_on:
+      eureka-server:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
     healthcheck:

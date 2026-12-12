@@ -1,0 +1,221 @@
+/* PawBridge Global Motion System
+   GPU-composited (transform + opacity only), smooth cubic-bezier curves,
+   and full prefers-reduced-motion accessibility support. */
+
+:root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ================= ENTRANCE KEYFRAMES ================= */
+@keyframes pawFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pawFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pawScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes pawFloat {
+  0%, 100% { transform: translateY(0) rotate(32deg); }
+  50% { transform: translateY(-10px) rotate(36deg); }
+}
+
+@keyframes pawFloatLeft {
+  0%, 100% { transform: translateY(0) rotate(37deg); }
+  50% { transform: translateY(-14px) rotate(33deg); }
+}
+
+@keyframes pawLivePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55);
+  }
+  65% {
+    box-shadow: 0 0 0 7px rgba(34, 197, 94, 0);
+  }
+}
+
+@keyframes pawHeartPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.28); }
+  75% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pawSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ================= HERO & IMMEDIATE ENTRANCE ================= */
+.anim-fade-up {
+  animation: pawFadeUp 680ms var(--ease-out-expo) both;
+}
+
+.anim-scale-in {
+  animation: pawScaleIn 560ms var(--ease-out-expo) both;
+}
+
+.anim-delay-1 { animation-delay: 80ms; }
+.anim-delay-2 { animation-delay: 160ms; }
+.anim-delay-3 { animation-delay: 240ms; }
+.anim-delay-4 { animation-delay: 320ms; }
+.anim-delay-5 { animation-delay: 400ms; }
+
+/* Ambient floating paws on home hero */
+.paw-top {
+  animation: pawFloat 6.5s ease-in-out infinite;
+}
+
+.paw-left {
+  animation: pawFloatLeft 8s ease-in-out infinite;
+}
+
+/* ================= SCROLL REVEAL ================= */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 640ms var(--ease-out-expo), transform 640ms var(--ease-out-expo);
+  will-change: opacity, transform;
+}
+
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Stagger children inside revealed grids/lists */
+[data-reveal-stagger] > * {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 540ms var(--ease-out-expo), transform 540ms var(--ease-out-expo);
+}
+
+[data-reveal-stagger].is-visible > * {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+[data-reveal-stagger].is-visible > *:nth-child(1) { transition-delay: 40ms; }
+[data-reveal-stagger].is-visible > *:nth-child(2) { transition-delay: 95ms; }
+[data-reveal-stagger].is-visible > *:nth-child(3) { transition-delay: 150ms; }
+[data-reveal-stagger].is-visible > *:nth-child(4) { transition-delay: 205ms; }
+[data-reveal-stagger].is-visible > *:nth-child(5) { transition-delay: 260ms; }
+[data-reveal-stagger].is-visible > *:nth-child(6) { transition-delay: 315ms; }
+
+/* ================= MICRO-INTERACTIONS ================= */
+.home-species-grid a {
+  transition: transform 240ms var(--ease-out-expo);
+}
+
+.home-species-grid a:hover {
+  transform: translateY(-4px);
+}
+
+.home-species-grid a img {
+  transition: transform 420ms var(--ease-out-expo), box-shadow 260ms ease;
+}
+
+.home-species-grid a:hover img {
+  transform: scale(1.035);
+  box-shadow: 0 12px 24px rgba(74, 32, 17, 0.14);
+}
+
+.primary-cta:active,
+.outline-cta:active,
+.adm-btn:active,
+.category-pill:active,
+.lookbook-search-actions button:active {
+  transform: scale(0.97);
+}
+
+/* Adopt card staggered entrance */
+.lookbook-grid > .lookbook-card {
+  animation: pawScaleIn 520ms var(--ease-out-expo) both;
+}
+.lookbook-grid > .lookbook-card:nth-child(1) { animation-delay: 30ms; }
+.lookbook-grid > .lookbook-card:nth-child(2) { animation-delay: 85ms; }
+.lookbook-grid > .lookbook-card:nth-child(3) { animation-delay: 140ms; }
+.lookbook-grid > .lookbook-card:nth-child(4) { animation-delay: 195ms; }
+.lookbook-grid > .lookbook-card:nth-child(5) { animation-delay: 250ms; }
+.lookbook-grid > .lookbook-card:nth-child(6) { animation-delay: 305ms; }
+
+/* Heart pop when saving a pet */
+.save-pet[aria-pressed="true"] svg {
+  animation: pawHeartPop 380ms var(--ease-spring);
+}
+
+/* Admin KPI stagger, live pulse & tab switch */
+.adm-kpi-grid > .adm-kpi {
+  animation: pawFadeUp 480ms var(--ease-out-expo) both;
+}
+.adm-kpi-grid > .adm-kpi:nth-child(1) { animation-delay: 30ms; }
+.adm-kpi-grid > .adm-kpi:nth-child(2) { animation-delay: 80ms; }
+.adm-kpi-grid > .adm-kpi:nth-child(3) { animation-delay: 130ms; }
+.adm-kpi-grid > .adm-kpi:nth-child(4) { animation-delay: 180ms; }
+
+.adm-live-dot {
+  animation: pawLivePulse 2.2s ease-out infinite;
+}
+
+.adm-tab-panel {
+  animation: pawFadeUp 340ms var(--ease-out-expo) both;
+}
+
+.adm-toast {
+  animation: pawSlideDown 280ms var(--ease-out-expo) both;
+}
+
+/* Smooth dialog open */
+.info-dialog[open] {
+  animation: pawScaleIn 280ms var(--ease-out-expo) both;
+}
+
+/* ================= REDUCED MOTION ================= */
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-up,
+  .anim-scale-in,
+  .paw-top,
+  .paw-left,
+  .lookbook-grid > .lookbook-card,
+  .adm-kpi-grid > .adm-kpi,
+  .adm-live-dot,
+  .adm-tab-panel,
+  .adm-toast,
+  .info-dialog[open],
+  .save-pet[aria-pressed="true"] svg {
+    animation: none !important;
+  }
+
+  [data-reveal],
+  [data-reveal-stagger] > * {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
