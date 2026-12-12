@@ -1,12 +1,7 @@
 import React from 'react';
+import { useI18n } from './i18n.jsx';
 import { AdoptionContent } from './AdoptionContent.jsx';
 import { SiteFooter, SiteHeader } from './SiteLayout.jsx';
-
-const statistics = [
-  ['500', 'Waiting for home'],
-  ['856', 'Adopted last year'],
-  ['410', 'Rescued'],
-];
 
 function PawPrint({ className }) {
   return (
@@ -21,6 +16,13 @@ function PawPrint({ className }) {
 }
 
 export function AdoptionHero() {
+  const { t } = useI18n();
+  const statistics = [
+    ['500', t.statWaiting],
+    ['856', t.statAdopted],
+    ['410', t.statRescued],
+  ];
+
   return (
     <>
       <SiteHeader />
@@ -31,10 +33,10 @@ export function AdoptionHero() {
             <PawPrint className="paw paw-left" />
             <div className="side-indicator" aria-hidden="true"><i /><i /><i /><i /><span /></div>
             <section aria-labelledby="hero-title" className="hero-copy relative z-1 flex w-full flex-col items-center px-5 text-center">
-              <h1 id="hero-title">Find Your New Best Friend.<br className="hidden sm:block" /> Adopt a Pet Today!</h1>
-              <p>Meet rescued pets of all kinds and find a companion who fits your home and your life.</p>
-              <a href="/adopt/" className="primary-cta rounded-full">Meet Our Pets</a>
-              <dl className="statistics grid grid-cols-3" aria-label="Illustrative adoption statistics">
+              <h1 id="hero-title" className="anim-fade-up">{t.heroTitle1}<br className="hidden sm:block" /> {t.heroTitle2}</h1>
+              <p className="anim-fade-up anim-delay-1">{t.heroSub}</p>
+              <a href="/adopt/" className="primary-cta rounded-full anim-fade-up anim-delay-2">{t.heroCta}</a>
+              <dl className="statistics grid grid-cols-3 anim-fade-up anim-delay-3" aria-label="Adoption statistics">
                 {statistics.map(([value, label]) => (
                   <div key={label} className="stat">
                     <dt>{label}</dt><dd>{value}</dd>
@@ -42,7 +44,7 @@ export function AdoptionHero() {
                 ))}
               </dl>
             </section>
-            <div className="hero-visual relative w-full">
+            <div className="hero-visual relative w-full anim-scale-in anim-delay-4">
               <img className="pet-lineup block w-full" src="/pet-lineup.webp" alt="A dog, rabbit, cat, hamster, bird and tortoise together" width="2172" height="724" />
             </div>
           </section>

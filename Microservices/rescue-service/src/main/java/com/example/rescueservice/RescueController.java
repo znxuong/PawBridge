@@ -1,16 +1,12 @@
 package com.example.rescueservice;
 
+import feign.FeignException;
+import feign.RetryableException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
@@ -21,19 +17,16 @@ public class RescueController {
     private final RescueCaseRepository cases;
     private final TreatmentRecordRepository treatments;
     private final RescueTeamRepository teams;
-    private final RestClient petClient;
+    private final PetClient petClient;
 
     public RescueController(RescueReportRepository reports, RescueCaseRepository cases,
-                            TreatmentRecordRepository treatments, RescueTeamRepository teams, RestClient.Builder builder,
-                            @Value("${clients.pet-service.url}") String petServiceUrl) {
+                            TreatmentRecordRepository treatments, RescueTeamRepository teams,
+                            PetClient petClient) {
         this.reports = reports;
         this.cases = cases;
         this.treatments = treatments;
         this.teams = teams;
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(2000);
-        requestFactory.setReadTimeout(3000);
-        this.petClient = builder.requestFactory(requestFactory).baseUrl(petServiceUrl).build();
+        this.petClient = petClient;
     }
 
     @PostMapping("/rescue-teams")
@@ -41,6 +34,9 @@ public class RescueController {
     public RescueTeam createTeam(@Valid @RequestBody TeamInput input) {
         return teams.save(new RescueTeam(input.name(), input.contact()));
     }
+
+    @GetMapping("/rescue-teams")
+    public List<RescueTeam> allTeams() { return teams.findAll(); }
 
     @PostMapping("/rescue-reports")
     @ResponseStatus(HttpStatus.CREATED)
@@ -50,6 +46,14 @@ public class RescueController {
 
     @GetMapping("/rescue-reports")
     public List<RescueReport> reports() { return reports.findAll(); }
+
+    @GetMapping("/rescue-cases")
+    public List<RescueCase> allCases() { return cases.findAll(); }
+
+    @GetMapping("/rescue-cases/{id}/treatments")
+    public List<TreatmentRecord> caseTreatments(@PathVariable Long id) {
+        return treatments.findByCaseId(id);
+    }
 
     @PostMapping("/rescue-cases")
     @ResponseStatus(HttpStatus.CREATED)
@@ -76,18 +80,17 @@ public class RescueController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Rescue case not found"));
         RescueReport report = reports.findById(rescueCase.getReportId()).orElseThrow();
         try {
-            petClient.post().uri("/api/pets/from-rescue")
-                    .body(new PetIntake(pet.name(), pet.speciesId(), pet.breedId(),
-                            report.getDescription(), report.getId()))
-                    .retrieve().toBodilessEntity();
-        } catch (RestClientResponseException exception) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                    "Pet Service rejected rescued pet (HTTP " + exception.getStatusCode().value() + ")", exception);
-        } catch (ResourceAccessException exception) {
+            petClient.createRescuedPet(new PetClient.PetIntake(
+                    pet.name(), pet.speciesId(), pet.breedId(),
+                    report.getDescription(), report.getId()));
+        } catch (RetryableException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Pet Service is unavailable", exception);
-        } catch (RestClientException exception) {
+        } catch (FeignException exception) {
+            if (exception.status() == 503 || exception.status() <= 0) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Pet Service is unavailable", exception);
+            }
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                    "Could not create rescued pet in Pet Service: " + exception.getMessage(), exception);
+                    "Pet Service rejected rescued pet (HTTP " + exception.status() + ")", exception);
         }
         rescueCase.setStatus("COMPLETED");
         report.setStatus("RESCUED");
@@ -100,5 +103,4 @@ public class RescueController {
     public record CaseInput(@NotNull Long reportId, @NotNull Long teamId) {}
     public record TreatmentInput(@NotBlank String details) {}
     public record PetInput(@NotBlank String name, Long speciesId, Long breedId) {}
-    private record PetIntake(String name, Long speciesId, Long breedId, String description, Long rescueReportId) {}
 }

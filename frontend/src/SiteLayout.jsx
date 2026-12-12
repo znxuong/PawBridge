@@ -1,26 +1,44 @@
 import React, { useState } from 'react';
+import { useI18n } from './i18n.jsx';
 
-const navigation = [
-  { label: 'About', url: '/#about' },
-  { label: 'Adopt', url: '/adopt/' },
-  { label: 'Rescue', url: '/#rescue' },
-  { label: 'Guides', url: '/#guides' },
-  { label: 'FAQs', url: '/#faqs' },
-];
-
-export function SiteHeader({ adoptionPage = false }) {
+export function SiteHeader({ adoptionPage = false, adminPage = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { lang, setLang, t } = useI18n();
+
+  const navigation = [
+    { label: t.navAbout, url: '/#about' },
+    { label: t.navAdopt, url: '/adopt/' },
+    { label: t.navRescue, url: '/#rescue' },
+    { label: t.navGuides, url: '/#guides' },
+    { label: t.navAdmin, url: '/admin/' },
+  ];
+
+  function isCurrent(url) {
+    if (adoptionPage && url === '/adopt/') return 'page';
+    if (adminPage && url === '/admin/') return 'page';
+    return undefined;
+  }
 
   return (
     <header className="site-header relative z-10 mx-auto grid w-full items-center px-5 sm:px-10 lg:px-[6.5vw]">
       <a href="/" className="brand justify-self-start" aria-label="PawBridge home">PawBridge</a>
       <nav id="primary-nav" aria-label="Main navigation" className={menuOpen ? 'navigation is-open' : 'navigation'}>
         {navigation.map(item => (
-          <a key={item.url} href={item.url} aria-current={adoptionPage && item.url === '/adopt/' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{item.label}</a>
+          <a key={item.url} href={item.url} aria-current={isCurrent(item.url)} onClick={() => setMenuOpen(false)}>{item.label}</a>
         ))}
       </nav>
       <div className="flex items-center justify-self-end gap-2 sm:gap-3">
-        {adoptionPage ? <a className="outline-cta" href="/#rescue">Report a rescue</a> : <a className="outline-cta" href="/adopt/">Adopt Now</a>}
+        <div className="lang-switch" role="group" aria-label="Language switcher">
+          <button type="button" className={lang === 'vi' ? 'is-active' : ''} aria-pressed={lang === 'vi'} onClick={() => setLang('vi')}>VI</button>
+          <button type="button" className={lang === 'en' ? 'is-active' : ''} aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
+        </div>
+        {adminPage ? (
+          <a className="outline-cta" href="/">{t.ctaBackHome}</a>
+        ) : adoptionPage ? (
+          <a className="outline-cta" href="/#rescue">{t.ctaReportRescue}</a>
+        ) : (
+          <a className="outline-cta" href="/adopt/">{t.ctaAdoptNow}</a>
+        )}
         <button
           type="button"
           className="menu-toggle"
@@ -39,13 +57,15 @@ export function SiteHeader({ adoptionPage = false }) {
 }
 
 export function SiteFooter() {
+  const { t } = useI18n();
   return (
     <footer className="content-wrap adoption-footer">
       <a className="brand" href="/">PawBridge</a>
-      <p>Pet rescue and adoption</p>
+      <p>{t.footerTagline}</p>
       <div className="flex flex-wrap gap-x-5">
-        <a className="text-action" href="/adopt/">Browse pets</a>
-        <a className="text-action" href="/photo-credits.txt">Photo credits</a>
+        <a className="text-action" href="/adopt/">{t.footerBrowse}</a>
+        <a className="text-action" href="/admin/">{t.footerAdmin}</a>
+        <a className="text-action" href="/photo-credits.txt">{t.footerCredits}</a>
       </div>
     </footer>
   );

@@ -3,10 +3,12 @@ package com.example.petservice;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
@@ -16,14 +18,25 @@ public class PetController {
     private final BreedRepository breeds;
     private final PetImageRepository images;
     private final HealthRecordRepository healthRecords;
+    private final String serverPort;
+    private final String instanceId;
 
     public PetController(PetRepository pets, SpeciesRepository species, BreedRepository breeds,
-                         PetImageRepository images, HealthRecordRepository healthRecords) {
+                         PetImageRepository images, HealthRecordRepository healthRecords,
+                         @Value("${server.port}") String serverPort,
+                         @Value("${eureka.instance.instance-id:pet-service}") String instanceId) {
         this.pets = pets;
         this.species = species;
         this.breeds = breeds;
         this.images = images;
         this.healthRecords = healthRecords;
+        this.serverPort = serverPort;
+        this.instanceId = instanceId;
+    }
+
+    @GetMapping("/pets/instance-info")
+    public Map<String, String> instanceInfo() {
+        return Map.of("service", "pet-service", "port", serverPort, "instanceId", instanceId);
     }
 
     @GetMapping("/pets")
