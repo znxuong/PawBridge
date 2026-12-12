@@ -3,6 +3,7 @@ import { api } from './api';
 import { useI18n } from './i18n.jsx';
 import { RescueMap } from './RescueMap.jsx';
 import { useScrollReveal } from './useScrollReveal.js';
+import { validateRescueReport } from './validators.js';
 
 const fallbackSpecies = [
   ['Dog', 'biscuit'],
@@ -27,7 +28,8 @@ function photoFor(name) {
 }
 
 export function AdoptionContent() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const isVi = lang === 'vi';
   const [speciesRows, setSpeciesRows] = useState(fallbackSpecies);
   const [submitted, setSubmitted] = useState(null);
   const [submitError, setSubmitError] = useState('');
@@ -67,12 +69,18 @@ export function AdoptionContent() {
     const animalType = data.get('animalType').trim();
     const location = data.get('location').trim();
     const condition = data.get('condition').trim();
+    const description = animalType + ': ' + condition;
+    const errMsg = validateRescueReport({ description, location }, isVi);
+    if (errMsg) {
+      setSubmitError(errMsg);
+      return;
+    }
     setSending(true);
     setSubmitError('');
 
     try {
       const report = await api.createRescueReport({
-        description: animalType + ': ' + condition,
+        description,
         location,
         initialCondition: condition,
       });

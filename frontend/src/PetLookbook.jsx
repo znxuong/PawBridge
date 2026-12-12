@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { useI18n } from './i18n.jsx';
 import { useScrollReveal } from './useScrollReveal.js';
+import { validateAdopter } from './validators.js';
 import './pet-lookbook.css';
 
 const savedKey = 'pawbridge.saved-pets';
 const petPhotos = new Set(['biscuit', 'mochi', 'clover', 'pip', 'peanut', 'pebble']);
 
 function imagePath(pet) {
+  if (pet.imageUrl && pet.imageUrl.trim()) return pet.imageUrl;
   const name = pet.name.toLowerCase();
   return petPhotos.has(name) ? '/pets/' + name + '.webp' : '/pets/pet-lineup.webp';
 }
@@ -74,6 +76,7 @@ export function PetLookbook() {
           species: speciesById.get(pet.speciesId) || 'Other',
           breed: breedById.get(pet.breedId) || '',
           status: pet.status,
+          imageUrl: pet.imageUrl || null,
           story: pet.description || (isVi ? 'Chưa có mô tả chi tiết cho bé.' : 'This pet does not have a story yet.'),
         }));
 
@@ -143,16 +146,22 @@ export function PetLookbook() {
   async function submitRequest(event) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const adopterPayload = {
+      fullName: data.get('fullName').trim(),
+      email: data.get('email').trim(),
+      phone: data.get('phone').trim(),
+      address: data.get('address').trim() || null,
+    };
+    const errMsg = validateAdopter(adopterPayload, isVi);
+    if (errMsg) {
+      setSubmitError(errMsg);
+      return;
+    }
     setSending(true);
     setSubmitError('');
 
     try {
-      const adopter = await api.createAdopter({
-        fullName: data.get('fullName').trim(),
-        email: data.get('email').trim(),
-        phone: data.get('phone').trim(),
-        address: data.get('address').trim() || null,
-      });
+      const adopter = await api.createAdopter(adopterPayload);
       const adoption = await api.createAdoptionRequest({
         petId: selected.id,
         adopterId: adopter.id,

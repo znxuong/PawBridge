@@ -701,6 +701,85 @@ body.admin-body,
   display: none;
 }
 
+.adm-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ================= PHOTO PICKER ================= */
+.photo-picker {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--adm-surface-muted);
+  border: 1px solid var(--adm-border);
+}
+
+.photo-picker-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.photo-preview {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--adm-border-strong);
+  background: #eee4dc;
+  flex-shrink: 0;
+}
+
+.photo-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.photo-preset-btn {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border-radius: 9px;
+  border: 2px solid transparent;
+  background: #fff;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.photo-preset-btn:hover {
+  transform: scale(1.06);
+  border-color: var(--adm-border-strong);
+}
+
+.photo-preset-btn.is-selected {
+  border-color: var(--adm-accent);
+}
+
+.photo-preset-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.photo-upload-label {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  cursor: pointer;
+}
+
+.photo-upload-label input[type="file"] {
+  display: none;
+}
+
 /* ================= OVERVIEW DASHBOARD CHARTS ================= */
 .dash-grid-top {
   display: grid;

@@ -3,12 +3,15 @@ package com.example.petservice;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api")
@@ -54,8 +57,30 @@ public class PetController {
     @PostMapping("/pets/from-rescue")
     @ResponseStatus(HttpStatus.CREATED)
     public Pet rescuedPet(@Valid @RequestBody PetInput input) {
-        return pets.save(new Pet(input.name(), input.speciesId(), input.breedId(),
-                input.description(), input.rescueReportId()));
+        validateSpeciesAndBreed(input.speciesId(), input.breedId());
+        return pets.save(new Pet(input.name().trim(), input.speciesId(), input.breedId(),
+                input.description(), input.imageUrl(), input.rescueReportId()));
+    }
+
+    @PutMapping("/pets/{id}")
+    public Pet updatePet(@PathVariable Long id, @Valid @RequestBody PetInput input) {
+        Pet existing = pet(id);
+        validateSpeciesAndBreed(input.speciesId(), input.breedId());
+        existing.setName(input.name().trim());
+        existing.setSpeciesId(input.speciesId());
+        existing.setBreedId(input.breedId());
+        existing.setDescription(input.description());
+        if (input.imageUrl() != null) {
+            existing.setImageUrl(input.imageUrl().isBlank() ? null : input.imageUrl().trim());
+        }
+        return pets.save(existing);
+    }
+
+    @DeleteMapping("/pets/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deletePet(@PathVariable Long id) {
+        Pet existing = pet(id);
+        pets.delete(existing);
     }
 
     @GetMapping("/species")
@@ -63,7 +88,16 @@ public class PetController {
 
     @PostMapping("/species")
     @ResponseStatus(HttpStatus.CREATED)
-    public Species addSpecies(@Valid @RequestBody NameInput input) { return species.save(new Species(input.name())); }
+    public Species addSpecies(@Valid @RequestBody NameInput input) {
+        return species.save(new Species(input.name().trim()));
+    }
+
+    @DeleteMapping("/species/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteSpecies(@PathVariable Long id) {
+        if (!species.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Species not found");
+        species.deleteById(id);
+    }
 
     @GetMapping("/breeds")
     public List<Breed> allBreeds(@RequestParam(required = false) Long speciesId) {
@@ -75,7 +109,14 @@ public class PetController {
     public Breed addBreed(@Valid @RequestBody BreedInput input) {
         if (!species.existsById(input.speciesId()))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Species not found");
-        return breeds.save(new Breed(input.name(), input.speciesId()));
+        return breeds.save(new Breed(input.name().trim(), input.speciesId()));
+    }
+
+    @DeleteMapping("/breeds/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteBreed(@PathVariable Long id) {
+        if (!breeds.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Breed not found");
+        breeds.deleteById(id);
     }
 
     @PostMapping("/pets/{id}/images")
@@ -95,7 +136,7 @@ public class PetController {
     @ResponseStatus(HttpStatus.CREATED)
     public HealthRecord addHealthRecord(@PathVariable Long id, @Valid @RequestBody HealthInput input) {
         pet(id);
-        return healthRecords.save(new HealthRecord(id, input.details()));
+        return healthRecords.save(new HealthRecord(id, input.details().trim()));
     }
 
     @GetMapping("/pets/{id}/health-records")
@@ -121,13 +162,44 @@ public class PetController {
         return pets.save(pet);
     }
 
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, String> handleValidation(MethodArgumentNotValidException ex) {
+        String msg = ex.getBindingResult().getFieldErrors().stream()
+                .map(err -> err.getField() + ": " + err.getDefaultMessage())
+                .collect(Collectors.joining("; "));
+        return Map.of("message", msg.isBlank() ? "Validation failed" : msg);
+    }
+
+    private void validateSpeciesAndBreed(Long speciesId, Long breedId) {
+        if (speciesId != null && !species.existsById(speciesId))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Species not found");
+        if (breedId != null && !breeds.existsById(breedId))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Breed not found");
+    }
+
     private Pet pet(Long id) {
         return pets.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pet not found"));
     }
-    public record PetInput(@NotBlank String name, Long speciesId, Long breedId, String description, Long rescueReportId) {}
-    public record NameInput(@NotBlank String name) {}
-    public record BreedInput(@NotBlank String name, @NotNull Long speciesId) {}
+
+    public record PetInput(
+            @NotBlank(message = "Pet name is required")
+            @Size(min = 2, max = 80, message = "Pet name must be 2-80 characters") String name,
+            Long speciesId,
+            Long breedId,
+            @Size(max = 2000, message = "Description must be under 2000 characters") String description,
+            String imageUrl,
+            Long rescueReportId) {}
+    public record NameInput(
+            @NotBlank(message = "Name is required")
+            @Size(min = 2, max = 60, message = "Name must be 2-60 characters") String name) {}
+    public record BreedInput(
+            @NotBlank(message = "Breed name is required")
+            @Size(min = 2, max = 60, message = "Breed name must be 2-60 characters") String name,
+            @NotNull(message = "Species is required") Long speciesId) {}
     public record StatusInput(@NotBlank String status) {}
     public record ImageInput(@NotBlank String imageUrl) {}
-    public record HealthInput(@NotBlank String details) {}
+    public record HealthInput(
+            @NotBlank(message = "Health record details are required")
+            @Size(min = 3, max = 1000, message = "Details must be 3-1000 characters") String details) {}
 }

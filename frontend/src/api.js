@@ -13,7 +13,7 @@ export class ApiError extends Error {
 
 async function request(path, options = {}) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
   let response;
   try {
     response = await fetch(API_BASE + path, {
@@ -57,19 +57,26 @@ export const api = {
   getPets: () => request('/api/pets?status=AVAILABLE'),
   getAllPets: () => request('/api/pets'),
   createPet: payload => request('/api/pets/from-rescue', { method: 'POST', body: JSON.stringify(payload) }),
+  updatePet: (id, payload) => request(`/api/pets/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deletePet: id => request(`/api/pets/${id}`, { method: 'DELETE' }),
   updatePetStatus: (id, status) => request(`/api/pets/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
   getSpecies: () => request('/api/species'),
   createSpecies: name => request('/api/species', { method: 'POST', body: JSON.stringify({ name }) }),
+  deleteSpecies: id => request(`/api/species/${id}`, { method: 'DELETE' }),
   getBreeds: () => request('/api/breeds'),
   createBreed: payload => request('/api/breeds', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteBreed: id => request(`/api/breeds/${id}`, { method: 'DELETE' }),
   getPetHealthRecords: id => request(`/api/pets/${id}/health-records`),
   addPetHealthRecord: (id, details) => request(`/api/pets/${id}/health-records`, { method: 'POST', body: JSON.stringify({ details }) }),
 
   // Rescue Service (8081)
   getRescueReports: () => request('/api/rescue-reports'),
   createRescueReport: payload => request('/api/rescue-reports', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteRescueReport: id => request(`/api/rescue-reports/${id}`, { method: 'DELETE' }),
   getRescueTeams: () => request('/api/rescue-teams'),
   createRescueTeam: payload => request('/api/rescue-teams', { method: 'POST', body: JSON.stringify(payload) }),
+  updateRescueTeam: (id, payload) => request(`/api/rescue-teams/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteRescueTeam: id => request(`/api/rescue-teams/${id}`, { method: 'DELETE' }),
   getRescueCases: () => request('/api/rescue-cases'),
   createRescueCase: payload => request('/api/rescue-cases', { method: 'POST', body: JSON.stringify(payload) }),
   getCaseTreatments: id => request(`/api/rescue-cases/${id}/treatments`),
@@ -79,6 +86,8 @@ export const api = {
   // Adoption Service (8083)
   getAdopters: () => request('/api/adopters'),
   createAdopter: payload => request('/api/adopters', { method: 'POST', body: JSON.stringify(payload) }),
+  updateAdopter: (id, payload) => request(`/api/adopters/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteAdopter: id => request(`/api/adopters/${id}`, { method: 'DELETE' }),
   getAdoptionRequests: () => request('/api/adoption-requests'),
   createAdoptionRequest: payload => request('/api/adoption-requests', { method: 'POST', body: JSON.stringify(payload) }),
   reviewAdoptionRequest: (id, payload) => request(`/api/adoption-requests/${id}/review`, { method: 'POST', body: JSON.stringify(payload) }),

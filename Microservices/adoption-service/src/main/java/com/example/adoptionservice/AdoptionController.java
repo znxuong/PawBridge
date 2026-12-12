@@ -7,12 +7,16 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api")
@@ -61,6 +65,29 @@ public class AdoptionController {
 
     @GetMapping("/adopters")
     public List<Adopter> allAdopters() { return adopters.findAll(); }
+
+    @PutMapping("/adopters/{id}")
+    public Adopter updateAdopter(@PathVariable Long id, @Valid @RequestBody AdopterInput input) {
+        Adopter existing = adopters.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Adopter not found"));
+        adopters.findByEmail(input.email().trim())
+                .filter(other -> !other.getId().equals(id))
+                .ifPresent(other -> {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already used by another adopter");
+                });
+        existing.setFullName(input.fullName().trim());
+        existing.setEmail(input.email().trim());
+        existing.setPhone(input.phone().trim());
+        existing.setAddress(input.address() == null ? null : input.address().trim());
+        return adopters.save(existing);
+    }
+
+    @DeleteMapping("/adopters/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAdopter(@PathVariable Long id) {
+        if (!adopters.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Adopter not found");
+        adopters.deleteById(id);
+    }
 
     @GetMapping("/handovers")
     public List<Handover> allHandovers() { return handovers.findAll(); }
@@ -169,8 +196,20 @@ public class AdoptionController {
         }
     }
 
-    public record AdopterInput(@NotBlank String fullName, @Email @NotBlank String email,
-                               @NotBlank String phone, String address) {}
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, String> handleValidation(MethodArgumentNotValidException ex) {
+        String msg = ex.getBindingResult().getFieldErrors().stream()
+                .map(err -> err.getField() + ": " + err.getDefaultMessage())
+                .collect(Collectors.joining("; "));
+        return Map.of("message", msg.isBlank() ? "Validation failed" : msg);
+    }
+
+    public record AdopterInput(
+            @NotBlank(message = "Full name is required") @Size(min = 2, max = 100) String fullName,
+            @Email(message = "Invalid email format") @NotBlank(message = "Email is required") String email,
+            @NotBlank(message = "Phone is required") @Pattern(regexp = "^[0-9+\\-\\s()]{9,20}$", message = "Phone must be 9-20 digits") String phone,
+            @Size(max = 250) String address) {}
     public record RequestInput(@NotNull Long petId, @NotNull Long adopterId) {}
     public record ReviewInput(@NotBlank String decision, String comment) {}
     public record HandoverInput(@NotNull LocalDateTime scheduledAt) {}

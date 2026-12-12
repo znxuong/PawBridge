@@ -2,11 +2,24 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api';
 import { useI18n } from './i18n.jsx';
 import { RescueMap } from './RescueMap.jsx';
+import {
+  PRESET_PET_PHOTOS,
+  readAndCompressImage,
+  validateAdopter,
+  validatePet,
+  validateRescueReport,
+  validateTeam,
+} from './validators.js';
 
 const PET_PHOTOS = new Set(['biscuit', 'mochi', 'clover', 'pip', 'peanut', 'pebble']);
 
-function petThumb(name = '') {
-  const key = name.toLowerCase();
+function petThumb(pet) {
+  if (typeof pet === 'object' && pet !== null) {
+    if (pet.imageUrl && pet.imageUrl.trim()) return pet.imageUrl;
+    const key = (pet.name || '').toLowerCase();
+    return PET_PHOTOS.has(key) ? `/pets/${key}.webp` : '/pets/pet-lineup.webp';
+  }
+  const key = (pet || '').toLowerCase();
   return PET_PHOTOS.has(key) ? `/pets/${key}.webp` : '/pets/pet-lineup.webp';
 }
 
@@ -73,6 +86,12 @@ export function AdminDashboard() {
   const [petSearch, setPetSearch] = useState('');
   const [healthPetId, setHealthPetId] = useState(null);
   const [healthList, setHealthList] = useState([]);
+
+  // Controlled CRUD forms (Add & Edit)
+  const emptyPetForm = { id: null, name: '', speciesId: '', breedId: '', description: '', imageUrl: '/pets/biscuit.webp' };
+  const [petForm, setPetForm] = useState(emptyPetForm);
+  const [teamForm, setTeamForm] = useState({ id: null, name: '', contact: '' });
+  const [adopterForm, setAdopterForm] = useState({ id: null, fullName: '', email: '', phone: '', address: '' });
 
   const showMsg = (type, text) => {
     setBanner({ type, text });
@@ -159,7 +178,11 @@ export function AdminDashboard() {
     const locationText = (fd.get('location') || '').trim();
     const description = (fd.get('description') || '').trim();
     const initialCondition = (fd.get('initialCondition') || '').trim();
-    if (!locationText || !description) return;
+    const err = validateRescueReport({ description, location: locationText }, isVi);
+    if (err) {
+      showMsg('err', err);
+      return;
+    }
     try {
       const created = await api.createRescueReport({ description, location: locationText, initialCondition });
       event.currentTarget.reset();
@@ -168,53 +191,123 @@ export function AdminDashboard() {
       showMsg('ok', isVi ? `Đã tạo báo cáo cứu hộ #${created.id} và ghim lên bản đồ.` : `Created rescue report #${created.id} and pinned on map.`);
       await loadAll();
       setFocusReportId(created.id);
-    } catch (err) {
-      showMsg('err', err.message);
+    } catch (e) {
+      showMsg('err', e.message);
     }
   }
 
-  async function handleCreatePet(event) {
-    event.preventDefault();
-    const fd = new FormData(event.currentTarget);
+  async function handleDeleteReport(id) {
+    if (!window.confirm(isVi ? `Xóa báo cáo cứu hộ #${id}?` : `Delete rescue report #${id}?`)) return;
     try {
-      await api.createPet({
-        name: fd.get('name').trim(),
-        speciesId: fd.get('speciesId') ? Number(fd.get('speciesId')) : null,
-        breedId: fd.get('breedId') ? Number(fd.get('breedId')) : null,
-        description: fd.get('description').trim(),
-        rescueReportId: null,
-      });
-      event.currentTarget.reset();
-      showMsg('ok', isVi ? 'Đã thêm hồ sơ thú nuôi mới.' : 'Added new pet profile.');
+      await api.deleteRescueReport(id);
+      showMsg('ok', isVi ? `Đã xóa báo cáo cứu hộ #${id}.` : `Deleted rescue report #${id}.`);
       loadAll();
-    } catch (err) {
-      showMsg('err', err.message);
+    } catch (e) {
+      showMsg('err', e.message);
+    }
+  }
+
+  async function handlePetPhotoFile(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await readAndCompressImage(file, isVi);
+      setPetForm(prev => ({ ...prev, imageUrl: dataUrl }));
+      showMsg('ok', isVi ? 'Đã tải ảnh thú nuôi lên biểu mẫu.' : 'Loaded pet photo into form.');
+    } catch (e) {
+      showMsg('err', e.message);
+    } finally {
+      event.target.value = '';
+    }
+  }
+
+  async function handleSavePet(event) {
+    event.preventDefault();
+    const err = validatePet(petForm, isVi);
+    if (err) {
+      showMsg('err', err);
+      return;
+    }
+    const payload = {
+      name: petForm.name.trim(),
+      speciesId: petForm.speciesId ? Number(petForm.speciesId) : null,
+      breedId: petForm.breedId ? Number(petForm.breedId) : null,
+      description: petForm.description.trim(),
+      imageUrl: petForm.imageUrl.trim() || null,
+      rescueReportId: null,
+    };
+    try {
+      if (petForm.id) {
+        await api.updatePet(petForm.id, payload);
+        showMsg('ok', isVi ? `Đã cập nhật thú nuôi #${petForm.id}.` : `Updated pet #${petForm.id}.`);
+      } else {
+        await api.createPet(payload);
+        showMsg('ok', isVi ? 'Đã thêm hồ sơ thú nuôi mới.' : 'Added new pet profile.');
+      }
+      setPetForm(emptyPetForm);
+      loadAll();
+    } catch (e) {
+      showMsg('err', e.message);
+    }
+  }
+
+  function startEditPet(pet) {
+    setPetForm({
+      id: pet.id,
+      name: pet.name || '',
+      speciesId: pet.speciesId ? String(pet.speciesId) : '',
+      breedId: pet.breedId ? String(pet.breedId) : '',
+      description: pet.description || '',
+      imageUrl: petThumb(pet),
+    });
+    document.getElementById('pet-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  async function handleDeletePet(pet) {
+    if (!window.confirm(isVi ? `Xóa hồ sơ thú nuôi "${pet.name}" (#${pet.id})?` : `Delete pet "${pet.name}" (#${pet.id})?`)) return;
+    try {
+      await api.deletePet(pet.id);
+      if (petForm.id === pet.id) setPetForm(emptyPetForm);
+      showMsg('ok', isVi ? `Đã xóa thú nuôi "${pet.name}".` : `Deleted pet "${pet.name}".`);
+      loadAll();
+    } catch (e) {
+      showMsg('err', e.message);
     }
   }
 
   async function handleCreateSpecies(event) {
     event.preventDefault();
     const fd = new FormData(event.currentTarget);
+    const name = (fd.get('name') || '').trim();
+    if (name.length < 2) {
+      showMsg('err', isVi ? 'Tên loài phải ít nhất 2 ký tự.' : 'Species name must be at least 2 characters.');
+      return;
+    }
     try {
-      await api.createSpecies(fd.get('name').trim());
+      await api.createSpecies(name);
       event.currentTarget.reset();
       showMsg('ok', isVi ? 'Đã thêm loài mới.' : 'Added new species.');
       loadAll();
-    } catch (err) {
-      showMsg('err', err.message);
+    } catch (e) {
+      showMsg('err', e.message);
     }
   }
 
   async function handleCreateBreed(event) {
     event.preventDefault();
     const fd = new FormData(event.currentTarget);
+    const name = (fd.get('name') || '').trim();
+    if (name.length < 2) {
+      showMsg('err', isVi ? 'Tên giống phải ít nhất 2 ký tự.' : 'Breed name must be at least 2 characters.');
+      return;
+    }
     try {
-      await api.createBreed({ name: fd.get('name').trim(), speciesId: Number(fd.get('speciesId')) });
+      await api.createBreed({ name, speciesId: Number(fd.get('speciesId')) });
       event.currentTarget.reset();
       showMsg('ok', isVi ? 'Đã thêm giống mới.' : 'Added new breed.');
       loadAll();
-    } catch (err) {
-      showMsg('err', err.message);
+    } catch (e) {
+      showMsg('err', e.message);
     }
   }
 
@@ -223,8 +316,8 @@ export function AdminDashboard() {
       await api.updatePetStatus(id, status);
       showMsg('ok', isVi ? `Đã chuyển thú nuôi #${id} sang ${status}.` : `Updated pet #${id} to ${status}.`);
       loadAll();
-    } catch (err) {
-      showMsg('err', err.message);
+    } catch (e) {
+      showMsg('err', e.message);
     }
   }
 
@@ -241,27 +334,94 @@ export function AdminDashboard() {
   async function handleAddHealth(event) {
     event.preventDefault();
     const fd = new FormData(event.currentTarget);
+    const details = (fd.get('details') || '').trim();
+    if (details.length < 3) {
+      showMsg('err', isVi ? 'Nội dung hồ sơ sức khỏe phải ít nhất 3 ký tự.' : 'Health details must be at least 3 characters.');
+      return;
+    }
     try {
-      await api.addPetHealthRecord(healthPetId, fd.get('details').trim());
+      await api.addPetHealthRecord(healthPetId, details);
       event.currentTarget.reset();
       const rows = await api.getPetHealthRecords(healthPetId);
       setHealthList(rows);
       showMsg('ok', isVi ? 'Đã thêm hồ sơ sức khỏe.' : 'Added health record.');
-    } catch (err) {
-      showMsg('err', err.message);
+    } catch (e) {
+      showMsg('err', e.message);
     }
   }
 
-  async function handleCreateTeam(event) {
+  async function handleSaveTeam(event) {
     event.preventDefault();
-    const fd = new FormData(event.currentTarget);
+    const err = validateTeam(teamForm, isVi);
+    if (err) {
+      showMsg('err', err);
+      return;
+    }
+    const payload = { name: teamForm.name.trim(), contact: teamForm.contact.trim() };
     try {
-      await api.createRescueTeam({ name: fd.get('name').trim(), contact: fd.get('contact').trim() });
-      event.currentTarget.reset();
-      showMsg('ok', isVi ? 'Đã thêm đội cứu hộ mới.' : 'Added new rescue team.');
+      if (teamForm.id) {
+        await api.updateRescueTeam(teamForm.id, payload);
+        showMsg('ok', isVi ? `Đã cập nhật đội cứu hộ #${teamForm.id}.` : `Updated rescue team #${teamForm.id}.`);
+      } else {
+        await api.createRescueTeam(payload);
+        showMsg('ok', isVi ? 'Đã thêm đội cứu hộ mới.' : 'Added new rescue team.');
+      }
+      setTeamForm({ id: null, name: '', contact: '' });
       loadAll();
-    } catch (err) {
-      showMsg('err', err.message);
+    } catch (e) {
+      showMsg('err', e.message);
+    }
+  }
+
+  async function handleDeleteTeam(tm) {
+    if (!window.confirm(isVi ? `Xóa đội cứu hộ "${tm.name}"?` : `Delete rescue team "${tm.name}"?`)) return;
+    try {
+      await api.deleteRescueTeam(tm.id);
+      if (teamForm.id === tm.id) setTeamForm({ id: null, name: '', contact: '' });
+      showMsg('ok', isVi ? `Đã xóa đội cứu hộ "${tm.name}".` : `Deleted team "${tm.name}".`);
+      loadAll();
+    } catch (e) {
+      showMsg('err', e.message);
+    }
+  }
+
+  async function handleSaveAdopter(event) {
+    event.preventDefault();
+    const err = validateAdopter(adopterForm, isVi);
+    if (err) {
+      showMsg('err', err);
+      return;
+    }
+    const payload = {
+      fullName: adopterForm.fullName.trim(),
+      email: adopterForm.email.trim(),
+      phone: adopterForm.phone.trim(),
+      address: adopterForm.address.trim() || null,
+    };
+    try {
+      if (adopterForm.id) {
+        await api.updateAdopter(adopterForm.id, payload);
+        showMsg('ok', isVi ? `Đã cập nhật người dùng #${adopterForm.id}.` : `Updated adopter #${adopterForm.id}.`);
+      } else {
+        await api.createAdopter(payload);
+        showMsg('ok', isVi ? 'Đã thêm người dùng mới.' : 'Added new adopter.');
+      }
+      setAdopterForm({ id: null, fullName: '', email: '', phone: '', address: '' });
+      loadAll();
+    } catch (e) {
+      showMsg('err', e.message);
+    }
+  }
+
+  async function handleDeleteAdopter(ad) {
+    if (!window.confirm(isVi ? `Xóa người dùng "${ad.fullName}" (#${ad.id})?` : `Delete adopter "${ad.fullName}" (#${ad.id})?`)) return;
+    try {
+      await api.deleteAdopter(ad.id);
+      if (adopterForm.id === ad.id) setAdopterForm({ id: null, fullName: '', email: '', phone: '', address: '' });
+      showMsg('ok', isVi ? `Đã xóa người dùng "${ad.fullName}".` : `Deleted adopter "${ad.fullName}".`);
+      loadAll();
+    } catch (e) {
+      showMsg('err', e.message);
     }
   }
 
@@ -580,7 +740,7 @@ export function AdminDashboard() {
                   <div className="dash-recent-pets">
                     {pets.slice(0, 6).map(p => (
                       <div key={p.id} className="dash-mini-pet">
-                        <img className="adm-pet-thumb" src={petThumb(p.name)} alt="" loading="lazy" />
+                        <img className="adm-pet-thumb" src={petThumb(p)} alt="" loading="lazy" />
                         <div style={{ minWidth: 0 }}>
                           <strong>{p.name}</strong>
                           <span>{t.speciesNames[(speciesMap.get(p.speciesId) || '').toLowerCase()] || speciesMap.get(p.speciesId) || '—'}</span>
@@ -652,21 +812,29 @@ export function AdminDashboard() {
                   <div className="map-report-list">
                     {reports.length === 0 ? <div className="adm-empty">{isVi ? 'Chưa có báo cáo cứu hộ nào.' : 'No rescue reports yet.'}</div> : null}
                     {reports.map(r => (
-                      <button
+                      <div
                         key={r.id}
-                        type="button"
                         className={focusReportId === r.id ? 'map-report-item is-selected' : 'map-report-item'}
                         onClick={() => setFocusReportId(r.id)}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                           <strong>{isVi ? `Báo cáo #${r.id}` : `Report #${r.id}`}</strong>
-                          <span className={`adm-badge ${STATUS_BADGE[r.status] || 'badge-gray'}`}>{r.status}</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span className={`adm-badge ${STATUS_BADGE[r.status] || 'badge-gray'}`}>{r.status}</span>
+                            <button
+                              type="button"
+                              className="adm-btn adm-btn-xs adm-btn-danger"
+                              onClick={e => { e.stopPropagation(); handleDeleteReport(r.id); }}
+                            >
+                              {isVi ? 'Xóa' : 'Delete'}
+                            </button>
+                          </div>
                         </div>
                         <div style={{ fontSize: '0.84rem', marginTop: 4 }}>{r.description}</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.76rem', color: 'var(--adm-text-muted)', marginTop: 4 }}>
                           <Icon name="pin" size={13} /><span>{r.location}</span>
                         </div>
-                      </button>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -726,7 +894,7 @@ export function AdminDashboard() {
                           <td className="adm-id">#{pet.id}</td>
                           <td>
                             <div className="adm-pet-cell">
-                              <img className="adm-pet-thumb" src={petThumb(pet.name)} alt="" loading="lazy" />
+                              <img className="adm-pet-thumb" src={petThumb(pet)} alt="" loading="lazy" />
                               <strong>{pet.name}</strong>
                             </div>
                           </td>
@@ -735,9 +903,10 @@ export function AdminDashboard() {
                             {pet.breedId ? ` · ${breedMap.get(pet.breedId) || ''}` : ''}
                           </td>
                           <td><span className={`adm-badge ${STATUS_BADGE[pet.status] || 'badge-gray'}`}>{pet.status}</span></td>
-                          <td style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pet.description || '—'}</td>
+                          <td style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pet.description || '—'}</td>
                           <td>
                             <div className="adm-toolbar">
+                              <button type="button" className="adm-btn adm-btn-xs" onClick={() => startEditPet(pet)}>{isVi ? 'Sửa' : 'Edit'}</button>
                               {pet.status === 'AVAILABLE' ? (
                                 <button type="button" className="adm-btn adm-btn-xs" onClick={() => handlePetStatus(pet.id, 'RESERVED')}>{isVi ? 'Giữ chỗ' : 'Reserve'}</button>
                               ) : null}
@@ -750,6 +919,7 @@ export function AdminDashboard() {
                               <button type="button" className="adm-btn adm-btn-xs" onClick={() => openHealth(pet.id)}>
                                 <Icon name="heart" size={13} /><span>{isVi ? 'Sức khỏe' : 'Health'}</span>
                               </button>
+                              <button type="button" className="adm-btn adm-btn-xs adm-btn-danger" onClick={() => handleDeletePet(pet)}>{isVi ? 'Xóa' : 'Delete'}</button>
                             </div>
                           </td>
                         </tr>
@@ -786,28 +956,110 @@ export function AdminDashboard() {
               ) : null}
 
               <div className="adm-grid-2">
-                <div className="adm-card">
-                  <div className="adm-card-header"><h3 className="adm-card-title">{isVi ? 'Thêm hồ sơ thú nuôi mới' : 'Add New Pet Profile'}</h3></div>
-                  <form className="adm-form" onSubmit={handleCreatePet}>
-                    <label>{isVi ? 'Tên thú nuôi' : 'Pet name'}<input required name="name" placeholder="VD: Milo" /></label>
+                <div className="adm-card" id="pet-form-card">
+                  <div className="adm-card-header">
+                    <h3 className="adm-card-title">
+                      {petForm.id
+                        ? (isVi ? `Chỉnh sửa thú nuôi #${petForm.id}` : `Edit Pet #${petForm.id}`)
+                        : (isVi ? 'Thêm hồ sơ thú nuôi mới' : 'Add New Pet Profile')}
+                    </h3>
+                    {petForm.id ? (
+                      <button type="button" className="adm-btn adm-btn-xs" onClick={() => setPetForm(emptyPetForm)}>
+                        {isVi ? 'Hủy sửa' : 'Cancel'}
+                      </button>
+                    ) : null}
+                  </div>
+                  <form className="adm-form" onSubmit={handleSavePet} noValidate>
+                    <label>
+                      {isVi ? 'Tên thú nuôi *' : 'Pet name *'}
+                      <input
+                        value={petForm.name}
+                        onChange={e => setPetForm(p => ({ ...p, name: e.target.value }))}
+                        placeholder="VD: Milo"
+                      />
+                    </label>
                     <div className="adm-form-row">
                       <label>
                         {isVi ? 'Loài' : 'Species'}
-                        <select name="speciesId" defaultValue={species[0]?.id || ''}>
+                        <select
+                          value={petForm.speciesId}
+                          onChange={e => setPetForm(p => ({ ...p, speciesId: e.target.value }))}
+                        >
                           <option value="">— {isVi ? 'Chọn loài' : 'Select species'} —</option>
                           {species.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                         </select>
                       </label>
                       <label>
                         {isVi ? 'Giống' : 'Breed'}
-                        <select name="breedId" defaultValue="">
+                        <select
+                          value={petForm.breedId}
+                          onChange={e => setPetForm(p => ({ ...p, breedId: e.target.value }))}
+                        >
                           <option value="">— {isVi ? 'Chọn giống' : 'Select breed'} —</option>
                           {breeds.map(b => <option key={b.id} value={b.id}>{b.name} ({speciesMap.get(b.speciesId)})</option>)}
                         </select>
                       </label>
                     </div>
-                    <label>{isVi ? 'Mô tả' : 'Description'}<textarea name="description" rows="2" placeholder={isVi ? 'Tính cách, tình trạng sức khỏe...' : 'Temperament, care notes...'} /></label>
-                    <button type="submit" className="adm-btn adm-btn-primary">{isVi ? 'Thêm thú nuôi' : 'Create Pet'}</button>
+
+                    {/* PET PHOTO PICKER */}
+                    <div className="photo-picker">
+                      <div className="photo-picker-top">
+                        <img
+                          className="photo-preview"
+                          src={petForm.imageUrl || '/pets/pet-lineup.webp'}
+                          alt="Preview"
+                        />
+                        <div style={{ display: 'grid', gap: 6, minWidth: 0, flex: 1 }}>
+                          <span style={{ fontSize: '0.8rem', fontWeight: 700 }}>
+                            {isVi ? 'Ảnh đại diện thú nuôi (chọn mẫu, tải từ máy hoặc dán link)' : 'Pet Photo (choose preset, upload file, or paste URL)'}
+                          </span>
+                          <label className="adm-btn adm-btn-xs photo-upload-label">
+                            <span>{isVi ? 'Tải ảnh từ máy' : 'Upload from device'}</span>
+                            <input type="file" accept="image/*" onChange={handlePetPhotoFile} />
+                          </label>
+                        </div>
+                      </div>
+                      <div className="photo-presets">
+                        {PRESET_PET_PHOTOS.map(preset => (
+                          <button
+                            key={preset.url}
+                            type="button"
+                            title={preset.label}
+                            className={petForm.imageUrl === preset.url ? 'photo-preset-btn is-selected' : 'photo-preset-btn'}
+                            onClick={() => setPetForm(p => ({ ...p, imageUrl: preset.url }))}
+                          >
+                            <img src={preset.url} alt={preset.label} />
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        value={petForm.imageUrl.startsWith('data:image/') ? '' : petForm.imageUrl}
+                        onChange={e => setPetForm(p => ({ ...p, imageUrl: e.target.value }))}
+                        placeholder={petForm.imageUrl.startsWith('data:image/')
+                          ? (isVi ? 'Đã chọn ảnh tải từ máy (nhập link để thay thế)' : 'Uploaded local image selected (paste URL to replace)')
+                          : (isVi ? 'Hoặc dán đường dẫn ảnh (/pets/... hoặc https://...)' : 'Or paste image URL (/pets/... or https://...)')}
+                      />
+                    </div>
+
+                    <label>
+                      {isVi ? 'Mô tả' : 'Description'}
+                      <textarea
+                        rows="2"
+                        value={petForm.description}
+                        onChange={e => setPetForm(p => ({ ...p, description: e.target.value }))}
+                        placeholder={isVi ? 'Tính cách, tình trạng sức khỏe...' : 'Temperament, care notes...'}
+                      />
+                    </label>
+                    <div className="adm-form-actions">
+                      <button type="submit" className="adm-btn adm-btn-primary">
+                        {petForm.id ? (isVi ? 'Lưu thay đổi' : 'Save Changes') : (isVi ? 'Thêm thú nuôi' : 'Create Pet')}
+                      </button>
+                      {petForm.id ? (
+                        <button type="button" className="adm-btn" onClick={() => setPetForm(emptyPetForm)}>
+                          {isVi ? 'Hủy' : 'Cancel'}
+                        </button>
+                      ) : null}
+                    </div>
                   </form>
                 </div>
 
@@ -842,21 +1094,44 @@ export function AdminDashboard() {
                   <div className="adm-card-header"><h2 className="adm-card-title"><Icon name="shield" size={18} /><span>{isVi ? `Đội cứu hộ (${teams.length})` : `Rescue Teams (${teams.length})`}</span></h2></div>
                   <div className="adm-table-wrap" style={{ marginBottom: 14 }}>
                     <table className="adm-table">
-                      <thead><tr><th>ID</th><th>{isVi ? 'Tên đội' : 'Team name'}</th><th>{isVi ? 'Liên hệ' : 'Contact'}</th></tr></thead>
+                      <thead><tr><th>ID</th><th>{isVi ? 'Tên đội' : 'Team name'}</th><th>{isVi ? 'Liên hệ' : 'Contact'}</th><th>{isVi ? 'Thao tác' : 'Actions'}</th></tr></thead>
                       <tbody>
-                        {teams.length === 0 ? <tr><td colSpan="3" className="adm-empty">{isVi ? 'Chưa có đội cứu hộ nào.' : 'No rescue teams yet.'}</td></tr> : null}
+                        {teams.length === 0 ? <tr><td colSpan="4" className="adm-empty">{isVi ? 'Chưa có đội cứu hộ nào.' : 'No rescue teams yet.'}</td></tr> : null}
                         {teams.map(tm => (
-                          <tr key={tm.id}><td className="adm-id">#{tm.id}</td><td><strong>{tm.name}</strong></td><td>{tm.contact || '—'}</td></tr>
+                          <tr key={tm.id}>
+                            <td className="adm-id">#{tm.id}</td>
+                            <td><strong>{tm.name}</strong></td>
+                            <td>{tm.contact || '—'}</td>
+                            <td>
+                              <div className="adm-toolbar">
+                                <button type="button" className="adm-btn adm-btn-xs" onClick={() => setTeamForm({ id: tm.id, name: tm.name || '', contact: tm.contact || '' })}>{isVi ? 'Sửa' : 'Edit'}</button>
+                                <button type="button" className="adm-btn adm-btn-xs adm-btn-danger" onClick={() => handleDeleteTeam(tm)}>{isVi ? 'Xóa' : 'Delete'}</button>
+                              </div>
+                            </td>
+                          </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  <form className="adm-form" onSubmit={handleCreateTeam}>
+                  <form className="adm-form" onSubmit={handleSaveTeam} noValidate>
                     <div className="adm-form-row">
-                      <label>{isVi ? 'Tên đội cứu hộ' : 'Team name'}<input required name="name" placeholder={isVi ? 'VD: Đội Cứu Hộ Q7' : 'e.g. District 7 Team'} /></label>
-                      <label>{isVi ? 'Số điện thoại' : 'Phone'}<input name="contact" placeholder="0901234567" /></label>
+                      <label>
+                        {isVi ? 'Tên đội cứu hộ *' : 'Team name *'}
+                        <input value={teamForm.name} onChange={e => setTeamForm(t => ({ ...t, name: e.target.value }))} placeholder={isVi ? 'VD: Đội Cứu Hộ Q7' : 'e.g. District 7 Team'} />
+                      </label>
+                      <label>
+                        {isVi ? 'Số điện thoại' : 'Phone'}
+                        <input value={teamForm.contact} onChange={e => setTeamForm(t => ({ ...t, contact: e.target.value }))} placeholder="0901234567" />
+                      </label>
                     </div>
-                    <button type="submit" className="adm-btn adm-btn-primary">{isVi ? 'Thêm đội cứu hộ' : 'Add Rescue Team'}</button>
+                    <div className="adm-form-actions">
+                      <button type="submit" className="adm-btn adm-btn-primary">
+                        {teamForm.id ? (isVi ? `Cập nhật đội #${teamForm.id}` : `Update Team #${teamForm.id}`) : (isVi ? 'Thêm đội cứu hộ' : 'Add Rescue Team')}
+                      </button>
+                      {teamForm.id ? (
+                        <button type="button" className="adm-btn" onClick={() => setTeamForm({ id: null, name: '', contact: '' })}>{isVi ? 'Hủy' : 'Cancel'}</button>
+                      ) : null}
+                    </div>
                   </form>
                 </div>
 
@@ -971,22 +1246,46 @@ export function AdminDashboard() {
               <div className="adm-grid-2">
                 <div className="adm-card">
                   <div className="adm-card-header"><h2 className="adm-card-title">{isVi ? `Danh sách người dùng (${adopters.length})` : `Registered Adopters (${adopters.length})`}</h2></div>
-                  <div className="adm-table-wrap">
+                  <div className="adm-table-wrap" style={{ marginBottom: 14 }}>
                     <table className="adm-table">
-                      <thead><tr><th>ID</th><th>{isVi ? 'Họ tên' : 'Full Name'}</th><th>Email</th><th>{isVi ? 'Điện thoại' : 'Phone'}</th></tr></thead>
+                      <thead><tr><th>ID</th><th>{isVi ? 'Họ tên' : 'Full Name'}</th><th>Email</th><th>{isVi ? 'Điện thoại' : 'Phone'}</th><th>{isVi ? 'Thao tác' : 'Actions'}</th></tr></thead>
                       <tbody>
-                        {adopters.length === 0 ? <tr><td colSpan="4" className="adm-empty">{isVi ? 'Chưa có người dùng nào.' : 'No adopters yet.'}</td></tr> : null}
+                        {adopters.length === 0 ? <tr><td colSpan="5" className="adm-empty">{isVi ? 'Chưa có người dùng nào.' : 'No adopters yet.'}</td></tr> : null}
                         {adopters.map(a => (
                           <tr key={a.id}>
                             <td className="adm-id">#{a.id}</td>
                             <td><strong>{a.fullName}</strong></td>
                             <td>{a.email}</td>
                             <td>{a.phone}</td>
+                            <td>
+                              <div className="adm-toolbar">
+                                <button type="button" className="adm-btn adm-btn-xs" onClick={() => setAdopterForm({ id: a.id, fullName: a.fullName || '', email: a.email || '', phone: a.phone || '', address: a.address || '' })}>{isVi ? 'Sửa' : 'Edit'}</button>
+                                <button type="button" className="adm-btn adm-btn-xs adm-btn-danger" onClick={() => handleDeleteAdopter(a)}>{isVi ? 'Xóa' : 'Delete'}</button>
+                              </div>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
+                  <form className="adm-form" onSubmit={handleSaveAdopter} noValidate>
+                    <div className="adm-form-row">
+                      <label>{isVi ? 'Họ và tên *' : 'Full name *'}<input value={adopterForm.fullName} onChange={e => setAdopterForm(a => ({ ...a, fullName: e.target.value }))} placeholder="Nguyễn Văn A" /></label>
+                      <label>Email *<input type="email" value={adopterForm.email} onChange={e => setAdopterForm(a => ({ ...a, email: e.target.value }))} placeholder="email@example.com" /></label>
+                    </div>
+                    <div className="adm-form-row">
+                      <label>{isVi ? 'Số điện thoại *' : 'Phone *'}<input value={adopterForm.phone} onChange={e => setAdopterForm(a => ({ ...a, phone: e.target.value }))} placeholder="0901234567" /></label>
+                      <label>{isVi ? 'Địa chỉ' : 'Address'}<input value={adopterForm.address} onChange={e => setAdopterForm(a => ({ ...a, address: e.target.value }))} placeholder="Quận 1, TP.HCM" /></label>
+                    </div>
+                    <div className="adm-form-actions">
+                      <button type="submit" className="adm-btn adm-btn-primary">
+                        {adopterForm.id ? (isVi ? `Cập nhật người dùng #${adopterForm.id}` : `Update Adopter #${adopterForm.id}`) : (isVi ? 'Thêm người dùng' : 'Add Adopter')}
+                      </button>
+                      {adopterForm.id ? (
+                        <button type="button" className="adm-btn" onClick={() => setAdopterForm({ id: null, fullName: '', email: '', phone: '', address: '' })}>{isVi ? 'Hủy' : 'Cancel'}</button>
+                      ) : null}
+                    </div>
+                  </form>
                 </div>
 
                 <div className="adm-card">

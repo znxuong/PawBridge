@@ -36,16 +36,16 @@ public class PetDataInitializer implements CommandLineRunner {
         Breed hermann = breedRepo.save(new Breed("Hermann's Tortoise", tortoise.getId()));
 
         petRepo.save(new Pet("Biscuit", dog.getId(), mixedDog.getId(),
-                "Biscuit is a gentle, curious young dog who loves morning walks and settles calmly once he feels safe.", null));
+                "Biscuit is a gentle, curious young dog who loves morning walks and settles calmly once he feels safe.", "/pets/biscuit.webp", null));
         petRepo.save(new Pet("Mochi", cat.getId(), domesticCat.getId(),
-                "Mochi is an affectionate tabby kitten rescued from a quiet alley. She enjoys sunny windowsills and feather toys.", null));
+                "Mochi is an affectionate tabby kitten rescued from a quiet alley. She enjoys sunny windowsills and feather toys.", "/pets/mochi.webp", null));
         petRepo.save(new Pet("Clover", rabbit.getId(), hollandLop.getId(),
-                "Clover is a soft-natured house rabbit who loves fresh greens, cardboard tunnels and peaceful evenings.", null));
+                "Clover is a soft-natured house rabbit who loves fresh greens, cardboard tunnels and peaceful evenings.", "/pets/clover.webp", null));
         petRepo.save(new Pet("Pip", bird.getId(), budgie.getId(),
-                "Pip is a cheerful, talkative budgie who greets the morning with soft chirps and loves climbing wooden perches.", null));
+                "Pip is a cheerful, talkative budgie who greets the morning with soft chirps and loves climbing wooden perches.", "/pets/pip.webp", null));
         petRepo.save(new Pet("Peanut", hamster.getId(), syrian.getId(),
-                "Peanut is an active golden hamster who loves deep bedding, quiet wheels and gathering sunflower seeds.", null));
+                "Peanut is an active golden hamster who loves deep bedding, quiet wheels and gathering sunflower seeds.", "/pets/peanut.webp", null));
         petRepo.save(new Pet("Pebble", tortoise.getId(), hermann.getId(),
-                "Pebble is a calm, hardy tortoise who thrives in a warm enclosure with UVB light and leafy greens.", null));
+                "Pebble is a calm, hardy tortoise who thrives in a warm enclosure with UVB light and leafy greens.", "/pets/pebble.webp", null));
     }
 }
