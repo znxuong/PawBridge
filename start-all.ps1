@@ -13,9 +13,8 @@ $pidFile = Join-Path $logDir "pids.json"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
 # Stop previous processes if running
-if (Test-Path $pidFile) {
-    & (Join-Path $root "stop-all.ps1") | Out-Null
-}
+& (Join-Path $root "stop-all.ps1") | Out-Null
+if ($Rebuild) { Start-Sleep -Seconds 2 }
 
 function Wait-Http($url, $label, $maxSeconds = 45) {
     $deadline = (Get-Date).AddSeconds($maxSeconds)
@@ -47,14 +46,19 @@ foreach ($s in $services) {
 }
 
 if ($Rebuild -or $missingJar) {
-    Write-Host "[1/4] Dang build Microservices bang Maven..." -ForegroundColor Cyan
+    Write-Host "[0/3] Dang build lai Microservices bang Maven..." -ForegroundColor Cyan
     $mvnCmd = Get-Command mvn -ErrorAction SilentlyContinue
-    if (-not $mvnCmd) {
-        Write-Error "Khong tim thay lenh 'mvn' trong PATH de build JAR. Vui long cai Maven hoac dung JAR da build san."
+    $mvnExe = if ($mvnCmd) { $mvnCmd.Source } else {
+        $portable = "C:\Users\Admin\.gemini\antigravity\brain\4f2196af-9f59-4949-9ca8-bdcac2f933d8\scratch\apache-maven-3.9.9\bin\mvn.cmd"
+        if (Test-Path $portable) { $portable } else { $null }
+    }
+    if (-not $mvnExe) {
+        Write-Error "Khong tim thay 'mvn' trong PATH. Vui long cai Maven."
         exit 1
     }
     Push-Location $microDir
-    mvn package -DskipTests
+    & $mvnExe package -DskipTests
+    if ($LASTEXITCODE -ne 0) { Pop-Location; exit 1 }
     Pop-Location
 }
 
