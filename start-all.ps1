@@ -10,6 +10,36 @@ $frontDir = Join-Path $root "frontend"
 $logDir = Join-Path $root ".logs"
 $pidFile = Join-Path $logDir "pids.json"
 
+$javaExe = $null
+if ($env:JAVA_HOME) {
+    $javaHomeExe = Join-Path $env:JAVA_HOME "bin\java.exe"
+    if (Test-Path $javaHomeExe) {
+        $javaExe = $javaHomeExe
+    }
+}
+
+if (-not $javaExe) {
+    $javaCommand = Get-Command java -ErrorAction SilentlyContinue
+    if ($javaCommand) {
+        $javaExe = $javaCommand.Source
+        if ($env:JAVA_HOME -and -not (Test-Path (Join-Path $env:JAVA_HOME "bin\java.exe"))) {
+            $env:JAVA_HOME = ""
+        }
+    }
+}
+
+if (-not $javaExe) {
+    $portableJava = Join-Path $env:TEMP "PawBridge-tools\jdk-21\bin\java.exe"
+    if (Test-Path $portableJava) {
+        $javaExe = $portableJava
+        $env:JAVA_HOME = Split-Path -Parent (Split-Path -Parent $portableJava)
+    }
+}
+
+if (-not $javaExe) {
+    throw "Khong tim thay Java. Hay cai JDK 21+ hoac dat JAVA_HOME/PATH truoc khi chay."
+}
+
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
 # Stop previous processes if running
@@ -48,9 +78,10 @@ foreach ($s in $services) {
 if ($Rebuild -or $missingJar) {
     Write-Host "[0/3] Dang build lai Microservices bang Maven..." -ForegroundColor Cyan
     $mvnCmd = Get-Command mvn -ErrorAction SilentlyContinue
-    $mvnExe = if ($mvnCmd) { $mvnCmd.Source } else {
-        $portable = "C:\Users\Admin\.gemini\antigravity\brain\4f2196af-9f59-4949-9ca8-bdcac2f933d8\scratch\apache-maven-3.9.9\bin\mvn.cmd"
-        if (Test-Path $portable) { $portable } else { $null }
+    $mvnExe = if ($mvnCmd) { $mvnCmd.Source } else { $null }
+    if (-not $mvnExe) {
+        $portableMaven = Join-Path $env:TEMP "PawBridge-tools\apache-maven-3.9.9\bin\mvn.cmd"
+        if (Test-Path $portableMaven) { $mvnExe = $portableMaven }
     }
     if (-not $mvnExe) {
         Write-Error "Khong tim thay 'mvn' trong PATH. Vui long cai Maven."
@@ -66,7 +97,7 @@ $startedPids = @()
 
 Write-Host "[1/3] Dang khoi dong Eureka Server..." -ForegroundColor Cyan
 $eureka = $services[0]
-$p = Start-Process -FilePath "java" -ArgumentList "-jar", $eureka.jar -WorkingDirectory $microDir `
+$p = Start-Process -FilePath $javaExe -ArgumentList "-jar", $eureka.jar -WorkingDirectory $microDir `
     -RedirectStandardOutput (Join-Path $logDir "$($eureka.name).out.log") `
     -RedirectStandardError (Join-Path $logDir "$($eureka.name).err.log") `
     -WindowStyle Hidden -PassThru
@@ -75,7 +106,7 @@ Wait-Http $eureka.health "eureka-server" 45 | Out-Null
 
 Write-Host "[2/3] Dang khoi dong 4 Microservices..." -ForegroundColor Cyan
 foreach ($s in $services[1..($services.Length - 1)]) {
-    $p = Start-Process -FilePath "java" -ArgumentList "-jar", $s.jar -WorkingDirectory $microDir `
+    $p = Start-Process -FilePath $javaExe -ArgumentList "-jar", $s.jar -WorkingDirectory $microDir `
         -RedirectStandardOutput (Join-Path $logDir "$($s.name).out.log") `
         -RedirectStandardError (Join-Path $logDir "$($s.name).err.log") `
         -WindowStyle Hidden -PassThru
