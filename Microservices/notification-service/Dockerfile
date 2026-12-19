@@ -1,9 +1,9 @@
-FROM maven:3.9.9-eclipse-temurin-21-alpine AS build
+FROM maven:3.9.15-eclipse-temurin-25-alpine AS build
 WORKDIR /workspace
 COPY . .
 RUN mvn -B -ntp -pl notification-service -am package -DskipTests
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 RUN apk add --no-cache curl \
     && addgroup -S app \

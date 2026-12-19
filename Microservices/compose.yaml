@@ -5,8 +5,8 @@ services:
     build:
       context: .
       dockerfile: eureka-server/Dockerfile
-    ports:
-      - "127.0.0.1:8761:8761"
+    expose:
+      - "8761"
     networks:
       - pawmate-network
     healthcheck:
@@ -22,9 +22,9 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Copy .env.example to .env and set the local RabbitMQ user}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Copy .env.example to .env and set a local RabbitMQ password}
-    ports:
-      - "127.0.0.1:5672:5672"
-      - "127.0.0.1:15672:15672"
+    expose:
+      - "5672"
+      - "15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     networks:
@@ -37,14 +37,35 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    ports:
+      - "8080:8080"
+    networks:
+      - pawmate-network
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    restart: unless-stopped
+
   pet-service:
     build:
       context: .
       dockerfile: pet-service/Dockerfile
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-    ports:
-      - "127.0.0.1:8082:8082"
+    expose:
+      - "8082"
     volumes:
       - pet-data:/app/data
     networks:
@@ -66,8 +87,8 @@ services:
       dockerfile: rescue-service/Dockerfile
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-    ports:
-      - "127.0.0.1:8081:8081"
+    expose:
+      - "8081"
     volumes:
       - rescue-data:/app/data
     networks:
@@ -95,8 +116,8 @@ services:
       RABBITMQ_PORT: "5672"
       RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:?Copy .env.example to .env and set the local RabbitMQ user}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:?Copy .env.example to .env and set a local RabbitMQ password}
-    ports:
-      - "127.0.0.1:8083:8083"
+    expose:
+      - "8083"
     volumes:
       - adoption-data:/app/data
     networks:
@@ -126,8 +147,8 @@ services:
       RABBITMQ_PORT: "5672"
       RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:?Copy .env.example to .env and set the local RabbitMQ user}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:?Copy .env.example to .env and set a local RabbitMQ password}
-    ports:
-      - "127.0.0.1:8084:8084"
+    expose:
+      - "8084"
     volumes:
       - notification-data:/app/data
     networks:

@@ -27,7 +27,7 @@ idempotent if RabbitMQ redelivers after a failure.
 
 ### Start and test
 
-For a local Lab 3 run, requires JDK 21+, Maven 3.9+ and Docker Compose.
+For a local Lab 3 run, requires JDK 25+, Maven 3.9+ and Docker Compose.
 
 ```shell
 Copy-Item .env.example .env

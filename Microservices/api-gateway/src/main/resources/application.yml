@@ -1,0 +1,75 @@
+﻿server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 5s
+          default-filters:
+            - AddResponseHeader=X-PawBridge-Gateway, api-gateway
+          routes:
+            - id: pet-service
+              uri: lb://pet-service
+              predicates:
+                - Path=/api/pets/**,/api/species/**,/api/breeds/**
+                - Method=GET,POST,PUT,DELETE
+              filters:
+                - AddResponseHeader=X-Gateway-Route, pet-service
+
+            - id: rescue-service
+              uri: lb://rescue-service
+              predicates:
+                - Path=/api/rescue-reports/**,/api/rescue-teams/**,/api/rescue-cases/**
+                - Method=GET,POST,PUT,DELETE
+              filters:
+                - AddResponseHeader=X-Gateway-Route, rescue-service
+
+            - id: adoption-service
+              uri: lb://adoption-service
+              predicates:
+                - Path=/api/adopters/**,/api/adoption-requests/**,/api/handovers/**
+                - Method=GET,POST,PUT,DELETE
+              filters:
+                - AddResponseHeader=X-Gateway-Route, adoption-service
+
+            - id: notification-service
+              uri: lb://notification-service
+              predicates:
+                - Path=/api/notifications/**
+                - Method=GET
+              filters:
+                - AddResponseHeader=X-Gateway-Route, notification-service
+    loadbalancer:
+      cache:
+        ttl: 5s
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    gateway:
+      access: unrestricted
+    health:
+      show-details: always

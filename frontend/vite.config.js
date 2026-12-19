@@ -3,18 +3,11 @@ import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 
 // Unified local entry point: the browser and API clients talk only to
-// http://localhost:5173 and Vite forwards each /api route to its microservice.
+// http://localhost:5173 and Vite forwards every /api request to the API Gateway
+// (http://127.0.0.1:8080). The Gateway then routes by service name via Eureka.
+const gatewayTarget = process.env.GATEWAY_URL || 'http://127.0.0.1:8080';
 const proxy = {
-  '/api/pets': { target: 'http://127.0.0.1:8082', changeOrigin: true },
-  '/api/species': { target: 'http://127.0.0.1:8082', changeOrigin: true },
-  '/api/breeds': { target: 'http://127.0.0.1:8082', changeOrigin: true },
-  '/api/adopters': { target: 'http://127.0.0.1:8083', changeOrigin: true },
-  '/api/adoption-requests': { target: 'http://127.0.0.1:8083', changeOrigin: true },
-  '/api/handovers': { target: 'http://127.0.0.1:8083', changeOrigin: true },
-  '/api/rescue-reports': { target: 'http://127.0.0.1:8081', changeOrigin: true },
-  '/api/rescue-teams': { target: 'http://127.0.0.1:8081', changeOrigin: true },
-  '/api/rescue-cases': { target: 'http://127.0.0.1:8081', changeOrigin: true },
-  '/api/notifications': { target: 'http://127.0.0.1:8084', changeOrigin: true },
+  '/api': { target: gatewayTarget, changeOrigin: true },
 };
 
 export default defineConfig({
