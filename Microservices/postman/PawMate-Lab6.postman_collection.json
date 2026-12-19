@@ -1,0 +1,1566 @@
+{
+  "info": {
+    "name": "PawMate Lab 6 - API Gateway",
+    "description": "Bo suu tap Postman kiem thu toan bo API PawBridge di qua API Gateway (http://127.0.0.1:8080). Chay bang Postman Collection Runner hoac newman voi --delay-request 1000 de cho RabbitMQ xu ly su kien bat dong bo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.collectionVariables.get('runId')) {",
+          "  pm.collectionVariables.set('runId', Date.now().toString());",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "runId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Gateway - Route, Predicate, Filter",
+      "item": [
+        {
+          "name": "Gateway - Danh sach route dang ky (Actuator)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/actuator/gateway/routes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co du 4 route lb://...', () => {",
+                  "  const routes = pm.response.json();",
+                  "  const ids = routes.map(r => r.route_id);",
+                  "  ['pet-service','rescue-service','adoption-service','notification-service'].forEach(id => pm.expect(ids).to.include(id));",
+                  "  routes.forEach(r => pm.expect(r.uri).to.match(/^lb:\\/\\//));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gateway - Danh sach thu cung (headers + filter)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tra ve mang JSON', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Danh sach loai (species)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/species"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co du lieu species va luu speciesId', () => {",
+                  "  const list = pm.response.json();",
+                  "  pm.expect(list.length).to.be.above(0);",
+                  "  pm.collectionVariables.set('speciesId', list[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Danh sach giong (breeds)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/breeds"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co du lieu breed va luu breedId', () => {",
+                  "  const list = pm.response.json();",
+                  "  pm.expect(list.length).to.be.above(0);",
+                  "  pm.collectionVariables.set('breedId', list[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Instance info (kiem tra LoadBalancer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/instance-info"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tra ve thong tin instance pet-service', () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.service).to.eql('pet-service');",
+                  "  pm.expect(data.port).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.instanceId).to.include('pet-service');",
+                  "  pm.collectionVariables.set('petInstancePort', data.port);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Pet Service CRUD qua Gateway",
+      "item": [
+        {
+          "name": "Pet - Tao ho so thu cung",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/from-rescue",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Lab6 Pet {{runId}}\", \"speciesId\": \"{{speciesId}}\", \"breedId\": \"{{breedId}}\", \"description\": \"Tao qua API Gateway trong Lab 6\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('petName', 'Lab6 Pet ' + pm.collectionVariables.get('runId'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Luu petId va trang thai AVAILABLE', () => {",
+                  "  const pet = pm.response.json();",
+                  "  pm.expect(pet.id).to.be.a('number');",
+                  "  pm.expect(pet.name).to.eql(pm.collectionVariables.get('petName'));",
+                  "  pm.expect(pet.status).to.eql('AVAILABLE');",
+                  "  pm.collectionVariables.set('crudPetId', pet.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Xem chi tiet",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{crudPetId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Dung pet vua tao', () => pm.expect(pm.response.json().name).to.eql(pm.collectionVariables.get('petName')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Cap nhat ho so",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{crudPetId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Lab6 Pet {{runId}}\", \"speciesId\": \"{{speciesId}}\", \"breedId\": \"{{breedId}}\", \"description\": \"Da cap nhat qua API Gateway\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Mo ta da duoc cap nhat', () => pm.expect(pm.response.json().description).to.eql('Da cap nhat qua API Gateway'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Them anh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{crudPetId}}/images",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"imageUrl\": \"/pets/lab6.webp\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Anh thuoc dung pet', () => pm.expect(pm.response.json().petId).to.eql(pm.collectionVariables.get('crudPetId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Danh sach anh",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{crudPetId}}/images"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co anh vua them', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Them ho so suc khoe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{crudPetId}}/health-records",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"details\": \"Vaccinated during Lab 6 test\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Ho so suc khoe thuoc dung pet', () => pm.expect(pm.response.json().petId).to.eql(pm.collectionVariables.get('crudPetId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Danh sach ho so suc khoe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{crudPetId}}/health-records"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co ho so suc khoe', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Tao pet tam de test DELETE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/from-rescue",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Lab6 Temp {{runId}}\", \"description\": \"Se bi xoa\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('tempPetId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Xoa pet tam",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{tempPetId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Xac nhan pet tam da bi xoa",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{tempPetId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Rescue Service + OpenFeign qua Gateway",
+      "item": [
+        {
+          "name": "Rescue - Tao doi cuu ho",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/rescue-teams",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Lab6 Rescue Team {{runId}}\", \"contact\": \"0900000000\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route rescue-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('rescue-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('teamId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rescue - Danh sach doi cuu ho",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/rescue-teams"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route rescue-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('rescue-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co doi vua tao', () => pm.expect(pm.response.json().some(t => t.id === pm.collectionVariables.get('teamId'))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rescue - Tao bao cao cuu ho",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/rescue-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"description\": \"Injured stray dog Lab6 {{runId}}\", \"location\": \"District 1\", \"initialCondition\": \"Needs care\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route rescue-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('rescue-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('reportId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rescue - Danh sach bao cao",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/rescue-reports"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route rescue-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('rescue-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co bao cao vua tao', () => pm.expect(pm.response.json().some(r => r.id === pm.collectionVariables.get('reportId'))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rescue - Tao ca cuu ho",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/rescue-cases",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reportId\": \"{{reportId}}\", \"teamId\": \"{{teamId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route rescue-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('rescue-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('caseId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rescue - Them qua trinh dieu tri",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/rescue-cases/{{caseId}}/treatments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"details\": \"Wound cleaned and bandaged\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route rescue-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('rescue-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rescue - Xem qua trinh dieu tri",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/rescue-cases/{{caseId}}/treatments"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route rescue-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('rescue-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co ban ghi dieu tri', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rescue - Hoan tat cuu ho (OpenFeign -> pet-service)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/rescue-cases/{{caseId}}/complete",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Lab6 Rescued {{runId}}\", \"speciesId\": \"{{speciesId}}\", \"breedId\": \"{{breedId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('rescuedPetName', 'Lab6 Rescued ' + pm.collectionVariables.get('runId'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route rescue-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('rescue-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ca cuu ho da COMPLETED', () => pm.expect(pm.response.json().status).to.eql('COMPLETED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Tim thu cung vua duoc cuu (qua Feign)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets?status=AVAILABLE"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Pet tu rescue-service da duoc tao ben pet-service', () => {",
+                  "  const list = pm.response.json();",
+                  "  const found = list.find(p => p.name === pm.collectionVariables.get('rescuedPetName'));",
+                  "  pm.expect(found, 'Khong tim thay pet do rescue-service tao').to.not.be.undefined;",
+                  "  pm.collectionVariables.set('rescuedPetId', found.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Chi tiet thu cung duoc cuu",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{rescuedPetId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Dung ten thu cung duoc cuu', () => pm.expect(pm.response.json().name).to.eql(pm.collectionVariables.get('rescuedPetName')));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Adoption + RabbitMQ Event + OpenFeign",
+      "item": [
+        {
+          "name": "Adoption - Dang ky nguoi nhan nuoi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/adopters",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"Lab6 Adopter {{runId}}\", \"email\": \"lab6.{{runId}}@example.com\", \"phone\": \"0900000001\", \"address\": \"District 1\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route adoption-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('adoption-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('adopterId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adoption - Danh sach nguoi nhan nuoi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/adopters"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route adoption-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('adoption-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adoption - Nop don nhan nuoi (ban su kien RabbitMQ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/adoption-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"petId\": \"{{crudPetId}}\", \"adopterId\": \"{{adopterId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route adoption-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('adoption-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Don o trang thai PENDING', () => {",
+                  "  const r = pm.response.json();",
+                  "  pm.expect(r.status).to.eql('PENDING');",
+                  "  pm.collectionVariables.set('requestId', r.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adoption - Danh sach don nhan nuoi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/adoption-requests"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route adoption-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('adoption-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co don vua nop', () => pm.expect(pm.response.json().some(r => r.id === pm.collectionVariables.get('requestId'))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notification - Su kien da duoc xu ly bat dong bo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/notifications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route notification-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('notification-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co thong bao ADOPTION_REQUEST_CREATED cho don vua nop', () => {",
+                  "  const list = pm.response.json();",
+                  "  const requestId = pm.collectionVariables.get('requestId');",
+                  "  const item = list.find(n => n.adoptionRequestId === requestId);",
+                  "  pm.expect(item, 'Chua thay thong bao (tang --delay-request neu RabbitMQ cham)').to.not.be.undefined;",
+                  "  pm.expect(item.eventType).to.eql('ADOPTION_REQUEST_CREATED');",
+                  "  pm.expect(item.petId).to.eql(pm.collectionVariables.get('crudPetId'));",
+                  "  pm.collectionVariables.set('notificationEventId', item.eventId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adoption - Goi OpenFeign lay instance pet-service",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/adoption-requests/pet-instance"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route adoption-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('adoption-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('OpenFeign tra ve thong tin pet-service', () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.service).to.eql('pet-service');",
+                  "  pm.expect(data.port).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adoption - Duyet don (APPROVED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/adoption-requests/{{requestId}}/review",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"APPROVED\", \"comment\": \"Home checked by Lab 6\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route adoption-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('adoption-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Quyet dinh APPROVED', () => pm.expect(pm.response.json().decision).to.eql('APPROVED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Trang thai RESERVED sau khi duyet",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{crudPetId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Pet da RESERVED', () => pm.expect(pm.response.json().status).to.eql('RESERVED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adoption - Hen tra thu cung",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/adoption-requests/{{requestId}}/handover",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scheduledAt\": \"2026-12-20T10:00:00\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route adoption-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('adoption-service');",
+                  "});",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('handoverId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adoption - Hoan tat ban giao",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/handovers/{{handoverId}}/complete"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route adoption-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('adoption-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ban giao da hoan tat (completedAt khac null)', () => pm.expect(pm.response.json().completedAt).to.not.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pet - Trang thai ADOPTED sau khi ban giao",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/{{crudPetId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route pet-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('pet-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Pet da ADOPTED', () => pm.expect(pm.response.json().status).to.eql('ADOPTED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adoption - Danh sach ban giao",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/handovers"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Response co header Gateway', () => {",
+                  "  pm.expect(pm.response.headers.has('X-PawBridge-Gateway')).to.be.true;",
+                  "  pm.expect(pm.response.headers.get('X-PawBridge-Gateway')).to.eql('api-gateway');",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Request-Id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Response-Time-Ms')).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.test('Dung route adoption-service', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Gateway-Route')).to.eql('adoption-service');",
+                  "});",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co ban giao vua hoan tat', () => pm.expect(pm.response.json().some(h => h.id === pm.collectionVariables.get('handoverId'))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Gateway - Negative Tests (Path/Method Predicate)",
+      "item": [
+        {
+          "name": "Gateway - Duong dan khong hop le -> 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/khong-ton-tai"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway tu choi request khong hop le (HTTP 404)', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gateway - Method PATCH khong duoc ho tro -> 404",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pets/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway tu choi request khong hop le (HTTP 404)', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gateway - Method POST tren /api/notifications -> 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/notifications",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway tu choi request khong hop le (HTTP 404)', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

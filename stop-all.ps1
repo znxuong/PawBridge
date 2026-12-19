@@ -17,7 +17,7 @@ if (Test-Path $pidFile) {
 }
 
 # Also clean up any leftover service processes listening on PawBridge backend ports
-foreach ($port in @(8761, 8081, 8082, 8083, 8084)) {
+foreach ($port in @(8761, 8080, 8081, 8082, 8083, 8084)) {
     $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
     foreach ($c in $conns) {
         if ($c.OwningProcess -and -not $stopped.ContainsKey($c.OwningProcess)) {

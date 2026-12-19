@@ -64,6 +64,7 @@ function Wait-Http($url, $label, $maxSeconds = 45) {
 
 $services = @(
     @{ name = "eureka-server";        jar = "eureka-server\target\eureka-server-0.0.1-SNAPSHOT.jar";               health = "http://127.0.0.1:8761/eureka/apps" },
+    @{ name = "api-gateway";          jar = "api-gateway\target\api-gateway-0.0.1-SNAPSHOT.jar";                   health = "http://127.0.0.1:8080/actuator/health" },
     @{ name = "pet-service";          jar = "pet-service\target\pet-service-0.0.1-SNAPSHOT.jar";                   health = "http://127.0.0.1:8082/api/pets" },
     @{ name = "rescue-service";       jar = "rescue-service\target\rescue-service-0.0.1-SNAPSHOT.jar";             health = "http://127.0.0.1:8081/api/rescue-reports" },
     @{ name = "adoption-service";     jar = "adoption-service\target\adoption-service-0.0.1-SNAPSHOT.jar";         health = "http://127.0.0.1:8083/api/adoption-requests" },
@@ -104,7 +105,7 @@ $p = Start-Process -FilePath $javaExe -ArgumentList "-jar", $eureka.jar -Working
 $startedPids += @{ name = $eureka.name; pid = $p.Id }
 Wait-Http $eureka.health "eureka-server" 45 | Out-Null
 
-Write-Host "[2/3] Dang khoi dong 4 Microservices..." -ForegroundColor Cyan
+Write-Host "[2/3] Dang khoi dong API Gateway va 4 Microservices..." -ForegroundColor Cyan
 foreach ($s in $services[1..($services.Length - 1)]) {
     $p = Start-Process -FilePath $javaExe -ArgumentList "-jar", $s.jar -WorkingDirectory $microDir `
         -RedirectStandardOutput (Join-Path $logDir "$($s.name).out.log") `
@@ -147,7 +148,7 @@ Write-Host "=====================================================" -ForegroundCo
 Write-Host "  PawBridge da san sang tai 1 dia chi duy nhat:" -ForegroundColor Green
 Write-Host "  >>>  http://localhost:5173/  <<<" -ForegroundColor Yellow
 Write-Host "  (Trang nhan nuoi: http://localhost:5173/adopt/)" -ForegroundColor Cyan
-Write-Host "  (Eureka Dashboard noi bo: http://localhost:8761/)" -ForegroundColor DarkGray
+Write-Host "  (API Gateway: http://localhost:8080/  |  Eureka Dashboard: http://localhost:8761/)" -ForegroundColor DarkGray
 Write-Host "  Dung he thong: chay .\stop.bat" -ForegroundColor DarkGray
 Write-Host "=====================================================" -ForegroundColor Green
 
