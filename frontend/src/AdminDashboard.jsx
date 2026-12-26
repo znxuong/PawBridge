@@ -57,7 +57,7 @@ function Icon({ name, size = 18 }) {
   }
 }
 
-export function AdminDashboard() {
+export function AdminDashboard({ signOut }) {
   const { lang, setLang, t } = useI18n();
   const isVi = lang === 'vi';
 
@@ -581,6 +581,7 @@ export function AdminDashboard() {
           <div className="adm-sidebar-links">
             <a className="adm-sidebar-link" href="/">{t.ctaBackHome}</a>
             <a className="adm-sidebar-link" href="/adopt/">{t.navAdopt}</a>
+            <button className="adm-sidebar-link" type="button" onClick={signOut}>{isVi ? 'Đăng xuất' : 'Sign out'}</button>
           </div>
         </div>
       </aside>

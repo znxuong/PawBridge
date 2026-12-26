@@ -17,13 +17,14 @@ async function request(path, options = {}) {
   let response;
   try {
     response = await fetch(API_BASE + path, {
+      ...options,
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        'X-PawBridge-Request': '1',
         ...(options.headers || {}),
       },
       signal: controller.signal,
-      ...options,
     });
   } finally {
     clearTimeout(timeoutId);
@@ -53,8 +54,14 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  session: () => request('/api/auth/me'),
+  updateProfile: profile => request('/api/auth/me', { method: 'PUT', body: JSON.stringify(profile) }),
+  register: credentials => request('/api/auth/register', { method: 'POST', body: JSON.stringify(credentials) }),
+  login: credentials => request('/api/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  logout: () => request('/api/auth/logout', { method: 'POST' }),
   // Pet Service (8082)
   getPets: () => request('/api/pets?status=AVAILABLE'),
+  getPet: id => request(`/api/pets/${id}`),
   getAllPets: () => request('/api/pets'),
   createPet: payload => request('/api/pets/from-rescue', { method: 'POST', body: JSON.stringify(payload) }),
   updatePet: (id, payload) => request(`/api/pets/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),

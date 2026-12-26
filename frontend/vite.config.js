@@ -20,6 +20,7 @@ export default defineConfig({
         home: fileURLToPath(new URL('./index.html', import.meta.url)),
         adopt: fileURLToPath(new URL('./adopt/index.html', import.meta.url)),
         admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)),
+        account: fileURLToPath(new URL('./account/index.html', import.meta.url)),
       },
     },
   },

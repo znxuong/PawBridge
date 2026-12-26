@@ -6,6 +6,7 @@
   --color-espresso: #4a2011;
   --color-ink: #111111;
   --color-muted: #555555;
+  --color-warm-surface: #faf5f1;
 }
 
 body { background: #fff; color: var(--color-ink); }
@@ -66,7 +67,7 @@ button { cursor: pointer; }
 .content-wrap h2 { font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.1; font-weight: 800; letter-spacing: -.045em; }
 .process-grid, .guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2.5vw, 26px); }
 .text-action { color: var(--color-espresso); font-weight: 650; text-decoration: underline; text-underline-offset: 4px; min-height: 44px; display: inline-flex; align-items: center; }
-.warm-section { background: #faf5f1; }
+.warm-section { background: var(--color-warm-surface); }
 .process-grid, .guide-grid { margin-top: 24px; }
 .process-grid li, .guide-grid article { border-top: 1px solid #d7bfb0; padding-top: 14px; }
 .process-grid h3, .guide-grid h3 { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }

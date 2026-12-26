@@ -8,6 +8,7 @@ WORKDIR /app
 RUN apk add --no-cache curl \
     && addgroup -S app \
     && adduser -S -G app app \
+    && mkdir -p /app/auth-data \
     && chown -R app:app /app
 COPY --from=build --chown=app:app /workspace/api-gateway/target/api-gateway-0.0.1-SNAPSHOT.jar /app/app.jar
 USER app

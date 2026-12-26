@@ -43,6 +43,12 @@ services:
       dockerfile: api-gateway/Dockerfile
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      AUTH_ADMIN_EMAIL: ${AUTH_ADMIN_EMAIL:-}
+      AUTH_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:-}
+      AUTH_SECURE_COOKIE: ${AUTH_SECURE_COOKIE:-false}
+      AUTH_DB_URL: jdbc:h2:file:/app/auth-data/auth-db
+    volumes:
+      - auth-data:/app/auth-data
     ports:
       - "8080:8080"
     networks:
@@ -171,6 +177,7 @@ networks:
     driver: bridge
 
 volumes:
+  auth-data:
   rabbitmq-data:
   rescue-data:
   pet-data:

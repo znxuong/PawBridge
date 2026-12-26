@@ -1,6 +1,6 @@
 # PawBridge – Hệ thống Cứu hộ và Nhận nuôi Thú cưng (Microservices)
 
-**PawBridge** là nền tảng web cứu hộ và nhận nuôi thú cưng xây dựng theo kiến trúc **Microservices** (Java 21, Spring Boot 3.3.5, Spring Cloud 2023.0.3) kết hợp giao diện **React 19 + Vite 8 + Tailwind CSS 4**.
+**PawBridge** là nền tảng web cứu hộ và nhận nuôi thú cưng xây dựng theo kiến trúc **Microservices** (Java 25, Spring Boot 3.5.16, Spring Cloud 2025.0.3) kết hợp giao diện **React 19 + Vite 8 + Tailwind CSS 4**.
 
 Người dùng có thể khám phá các bé thú cưng, lọc theo loài/giống, nộp đơn nhận nuôi và báo ca cứu hộ kèm ghim tọa độ trực tiếp trên bản đồ. Nhân viên trạm quản trị toàn bộ hệ thống (Dashboard biểu đồ, Bản đồ cứu hộ, Thú nuôi, Đội & Ca cứu hộ, Người dùng & Đơn nhận nuôi) ngay trên một địa chỉ duy nhất.
 
@@ -14,8 +14,9 @@ Người dùng có thể khám phá các bé thú cưng, lọc theo loài/giốn
   - Thanh tìm kiếm nhanh theo tên/giống/tính cách, lọc theo loài, giống và danh sách **Đã lưu (`Saved`)**.
   - Hàng nút lọc nhanh theo từng loài (`Chó`, `Mèo`, `Thỏ`, `Chim`, `Hamster`, `Rùa`) kèm số lượng thực tế.
   - Mở hồ sơ chi tiết từng bé và gửi đơn đăng ký nhận nuôi trực tiếp sang `adoption-service`.
-- **Song ngữ `VI | EN`:** Nút chuyển đổi Tiếng Việt ↔ Tiếng Anh ngay trên thanh điều hướng, tự động lưu lựa chọn và đồng bộ trên cả 3 trang.
+- **Song ngữ `VI | EN`:** Nút chuyển đổi Tiếng Việt ↔ Tiếng Anh ngay trên thanh điều hướng, tự động lưu lựa chọn và đồng bộ giữa các trang.
 - **Hiệu ứng Animation mượt mà:** Hiệu ứng trượt xuất hiện khi cuộn trang (Scroll Reveal), stagger card và tôn trọng `prefers-reduced-motion`.
+- **Tài khoản thành viên (`/account/`):** Đăng ký, đăng nhập, quản lý thông tin liên hệ và xem thú cưng đã lưu. Form nhận nuôi tự điền thông tin đã có trong hồ sơ và cho phép chỉnh sửa trước khi gửi.
 
 ### 2. Trang Quản trị Trạm cứu hộ (`/admin/`)
 - **Dashboard Tổng quan:** 4 thẻ thống kê KPI, biểu đồ phân bổ thú nuôi theo loài, biểu đồ tròn tỷ lệ trạng thái nhận nuôi, bảng tình trạng 5 Microservices và lối tắt thao tác nhanh.
@@ -30,10 +31,12 @@ Người dùng có thể khám phá các bé thú cưng, lọc theo loài/giốn
 
 ```mermaid
 flowchart LR
-    UI["Frontend React/Vite (:5173)\nUnified Proxy (/api/*)"] --> RESCUE["rescue-service (:8081)"]
-    UI --> PET["pet-service (:8082)"]
-    UI --> ADOPT["adoption-service (:8083)"]
-    UI --> NOTIF["notification-service (:8084)"]
+    UI["Frontend React/Vite (:5173)\nUnified Proxy (/api/*)"]
+    UI --> GATEWAY["API Gateway (:8080)"]
+    GATEWAY --> RESCUE["rescue-service (:8081)"]
+    GATEWAY --> PET["pet-service (:8082)"]
+    GATEWAY --> ADOPT["adoption-service (:8083)"]
+    GATEWAY --> NOTIF["notification-service (:8084)"]
 
     RESCUE -. "Register / Heartbeat" .-> EUREKA["eureka-server (:8761)"]
     PET -. "Register / Heartbeat" .-> EUREKA
@@ -48,6 +51,7 @@ flowchart LR
 
 | Module | Cổng | Cơ sở dữ liệu | Trách nhiệm |
 | :--- | :---: | :--- | :--- |
+| `api-gateway` | `8080` | H2 (`data/auth-db`) | Định tuyến API, quản lý tài khoản và kiểm tra quyền quản trị |
 | `eureka-server` | `8761` | — | Service Discovery, quản lý instance & Heartbeat |
 | `rescue-service` | `8081` | H2 (`data/rescue-db`) | Báo cáo cứu hộ, đội cứu hộ, ca cứu hộ & điều trị |
 | `pet-service` | `8082` | H2 (`data/pet-db`) | Hồ sơ thú cưng (tự khởi tạo 6 bé mẫu khi DB trống), loài, giống, sức khỏe |
@@ -57,87 +61,9 @@ flowchart LR
 
 ---
 
-## Hướng dẫn cài đặt & sử dụng (HDSD)
+## Chạy dự án
 
-### Yêu cầu môi trường
-- **Java (JDK) 21+**
-- **Node.js 22+** (đã kèm `npm`)
-- **Maven 3.9+** *(nếu cần build lại file JAR)*
-- **Docker Desktop** *(tùy chọn — dùng cho Cách 2 hoặc để chạy RabbitMQ)*
-
----
-
-### Cách 1: Chạy trọn bộ Frontend + Microservices bằng 1 lệnh (Khuyên dùng trên Windows)
-
-Mở thư mục gốc `PawBridge` và nhấp đúp hoặc chạy trong PowerShell/CMD:
-
-```powershell
-# Khởi động toàn bộ Eureka Server + 4 Microservices + Frontend
-.\start.bat
-```
-
-Sau khi thấy thông báo `[OK]` cho tất cả các service, truy cập **1 địa chỉ duy nhất**:
-- **Trang chủ & Báo cứu hộ:** `http://localhost:5173/`
-- **Danh sách & Nhận nuôi thú cưng:** `http://localhost:5173/adopt/`
-- **Trang Quản trị (Dashboard & Bản đồ):** `http://localhost:5173/admin/`
-- **Eureka Dashboard (nội bộ):** `http://localhost:8761/`
-
-Khi dùng xong, tắt sạch toàn bộ tiến trình bằng 1 lệnh:
-```powershell
-.\stop.bat
-```
-*(Log chạy của từng service được lưu gọn trong thư mục `.logs/`.)*
-
----
-
-### Cách 2: Chạy Backend bằng Docker Compose (kèm RabbitMQ)
-
-```powershell
-cd Microservices
-
-# 1. Tạo file biến môi trường RabbitMQ từ file mẫu
-Copy-Item .env.example .env
-
-# 2. Build và khởi chạy toàn bộ Eureka + 4 Microservices + RabbitMQ
-docker compose up --build -d
-
-# 3. Kiểm tra trạng thái healthy
-docker compose ps
-```
-
-Sau đó mở terminal mới để chạy Frontend:
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-Truy cập `http://localhost:5173/` (RabbitMQ Management UI tại `http://localhost:15672/`).
-
----
-
-### Cách 3: Build & chạy thủ công bằng Maven
-
-```powershell
-# Build toàn bộ 6 module backend
-cd Microservices
-mvn clean package -DskipTests
-
-# Chạy từng service JAR (khởi động eureka-server trước)
-java -jar eureka-server/target/eureka-server-0.0.1-SNAPSHOT.jar
-java -jar pet-service/target/pet-service-0.0.1-SNAPSHOT.jar
-java -jar rescue-service/target/rescue-service-0.0.1-SNAPSHOT.jar
-java -jar adoption-service/target/adoption-service-0.0.1-SNAPSHOT.jar
-java -jar notification-service/target/notification-service-0.0.1-SNAPSHOT.jar
-```
-
-> **Mẹo kiểm thử LoadBalancer (nhiều instance `pet-service`):**
-> ```powershell
-> java -jar pet-service/target/pet-service-0.0.1-SNAPSHOT.jar --SERVER_PORT=8092 --PET_DB_URL=jdbc:h2:file:./data/pet-db-2
-> ```
-> Sau đó gọi `GET http://localhost:5173/api/adoption-requests/pet-instance` để thấy OpenFeign + Spring Cloud LoadBalancer tự chia tải Round-Robin giữa cổng `8082` và `8092`.
-
----
+Xem [Hướng dẫn chạy PawBridge](HUONG_DAN_CHAY.md) để khởi động backend, frontend và tạo tài khoản quản trị.
 
 ## Danh sách API chính (đều đi qua `http://localhost:5173`)
 
@@ -161,30 +87,28 @@ java -jar notification-service/target/notification-service-0.0.1-SNAPSHOT.jar
 
 ```text
 PawBridge/
-├── start.bat / start-all.ps1       # Khởi động toàn bộ Backend + Frontend bằng 1 lệnh
-├── stop.bat / stop-all.ps1         # Dừng sạch toàn bộ tiến trình
-├── BaoCao_TongQuan_PawBridge.docx  # Báo cáo tổng quan hệ thống & lộ trình phát triển
-├── frontend/                       # React 19 + Vite 8 + Tailwind CSS 4 + Leaflet Map
-│   ├── index.html                  # Trang chủ (/)
-│   ├── adopt/index.html            # Trang nhận nuôi (/adopt/)
-│   ├── admin/index.html            # Trang quản trị (/admin/)
-│   └── src/                        # Components, i18n (VI/EN), RescueMap, Animations
-└── Microservices/                  # Multi-module Maven project (Spring Boot 3.3.5)
-    ├── pom.xml                     # Parent POM + Spring Cloud 2023.0.3 BOM
-    ├── compose.yaml                # Docker Compose (Eureka + 4 Services + RabbitMQ)
-    ├── eureka-server/              # Service Discovery (:8761)
-    ├── event-contract/             # Shared AMQP event DTO
-    ├── rescue-service/             # (:8081) OpenFeign + LoadBalancer
-    ├── pet-service/                # (:8082) Auto-seed 6 pets + Health records
-    ├── adoption-service/           # (:8083) OpenFeign + LoadBalancer + RabbitMQ Producer
-    ├── notification-service/       # (:8084) RabbitMQ Consumer
-    └── NHOM5_Lab5.docx             # Báo cáo Lab 5 (Eureka + OpenFeign + LoadBalancer)
+├── HUONG_DAN_CHAY.md
+├── BAO_CAO_TIEN_DO_PAWBRIDGE.md
+├── frontend/
+│   ├── index.html
+│   ├── adopt/index.html
+│   ├── account/index.html
+│   ├── admin/index.html
+│   └── src/
+└── Microservices/
+    ├── pom.xml
+    ├── compose.yaml
+    ├── api-gateway/
+    ├── eureka-server/
+    ├── event-contract/
+    ├── rescue-service/
+    ├── pet-service/
+    ├── adoption-service/
+    └── notification-service/
 ```
 
 ---
 
 ## Định hướng phát triển tiếp theo
-- Bổ sung **Spring Cloud Gateway** thay cho proxy dev của Vite khi triển khai production.
-- Bổ sung **Auth Service (Spring Security + JWT)** phân quyền Khách / Thành viên / Nhân viên trạm.
 - Chuyển từ H2 sang **MySQL** riêng cho từng service và tích hợp **Redis** (caching & rate limiting).
 - Bổ sung **Outbox Pattern** cho RabbitMQ và chức năng tải ảnh thực tế lên cloud storage.

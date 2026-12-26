@@ -4,9 +4,10 @@ import { I18nProvider } from './i18n.jsx';
 import './styles.css';
 import './admin.css';
 import { AdminDashboard } from './AdminDashboard.jsx';
+import { AccountPage } from './AccountPage.jsx';
 
 createRoot(document.getElementById('root')).render(
   <I18nProvider>
-    <AdminDashboard />
+    <AccountPage adminOnly>{signOut => <AdminDashboard signOut={signOut} />}</AccountPage>
   </I18nProvider>,
 );

@@ -3,25 +3,8 @@ import { api } from './api';
 import { useI18n } from './i18n.jsx';
 import { useScrollReveal } from './useScrollReveal.js';
 import { validateAdopter } from './validators.js';
+import { petImagePath as imagePath, readSavedPets, writeSavedPets } from './savedPets.js';
 import './pet-lookbook.css';
-
-const savedKey = 'pawbridge.saved-pets';
-const petPhotos = new Set(['biscuit', 'mochi', 'clover', 'pip', 'peanut', 'pebble']);
-
-function imagePath(pet) {
-  if (pet.imageUrl && pet.imageUrl.trim()) return pet.imageUrl;
-  const name = pet.name.toLowerCase();
-  return petPhotos.has(name) ? '/pets/' + name + '.webp' : '/pets/pet-lineup.webp';
-}
-
-function readSaved() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(savedKey));
-    return Array.isArray(stored) ? stored.map(Number).filter(Number.isFinite) : [];
-  } catch {
-    return [];
-  }
-}
 
 function Icon({ name, size = 17 }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
@@ -49,12 +32,15 @@ export function PetLookbook() {
   const [query, setQuery] = useState('');
   const [species, setSpecies] = useState('All');
   const [breed, setBreed] = useState('');
-  const [savedOnly, setSavedOnly] = useState(false);
-  const [saved, setSaved] = useState(readSaved);
+  const [savedOnly, setSavedOnly] = useState(() => new URLSearchParams(window.location.search).get('saved') === '1');
+  const [saved, setSaved] = useState(readSavedPets);
   const [selected, setSelected] = useState(null);
   const [submitted, setSubmitted] = useState(null);
   const [submitError, setSubmitError] = useState('');
   const [sending, setSending] = useState(false);
+  const [contact, setContact] = useState({});
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const profileRequest = useRef(0);
   const drawer = useRef(null);
 
   useScrollReveal([pets.length]);
@@ -84,9 +70,12 @@ export function PetLookbook() {
         setSpeciesList([...new Set(normalized.map(pet => pet.species))].sort());
         setBreedList([...new Set(normalized.map(pet => pet.breed).filter(Boolean))].sort());
 
-        const requested = new URLSearchParams(window.location.search).get('species');
+        const params = new URLSearchParams(window.location.search);
+        const requested = params.get('species');
         const names = new Set(normalized.map(pet => pet.species));
         setSpecies(requested && names.has(requested) ? requested : 'All');
+        const linkedPet = normalized.find(pet => String(pet.id) === params.get('pet'));
+        if (linkedPet && drawer.current && !drawer.current.open) openPet(linkedPet);
       })
       .catch(error => {
         if (!cancelled) setLoadError(error.message || 'Could not load pets.');
@@ -102,7 +91,7 @@ export function PetLookbook() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(savedKey, JSON.stringify(saved));
+      writeSavedPets(saved);
     } catch {}
   }, [saved]);
 
@@ -136,11 +125,26 @@ export function PetLookbook() {
   }
 
   function openPet(pet) {
+    const requestId = ++profileRequest.current;
     setSelected(pet);
     setSubmitted(null);
     setSubmitError('');
+    setContact({});
+    setProfileLoaded(false);
     drawer.current.scrollTop = 0;
     drawer.current.showModal();
+    if (pet.status === 'AVAILABLE') {
+      api.session().then(({ fullName, email, phone, address }) => {
+        if (profileRequest.current !== requestId || !drawer.current?.open) return;
+        setContact(current => ({ fullName, email, phone, address, ...current }));
+        setProfileLoaded(true);
+      }).catch(() => {});
+    }
+  }
+
+  function editContact(event) {
+    const { name, value } = event.currentTarget;
+    setContact(current => ({ ...current, [name]: value }));
   }
 
   async function submitRequest(event) {
@@ -392,10 +396,13 @@ export function PetLookbook() {
                 <p role="status">{t.drawerSubmitted(submitted.id, submitted.status)}</p>
               ) : (
                 <form key={selected.id} onSubmit={submitRequest}>
-                  <label>{t.fieldFullName}<input required name="fullName" autoComplete="name" /></label>
-                  <label>{t.fieldEmail}<input required type="email" name="email" autoComplete="email" /></label>
-                  <label>{t.fieldPhone}<input required name="phone" autoComplete="tel" /></label>
-                  <label>{t.fieldAddress} <span>{t.fieldOptional}</span><input name="address" autoComplete="street-address" /></label>
+                  {profileLoaded && <p className="drawer-profile-note">
+                    {isVi ? 'Thông tin được điền từ hồ sơ của bạn. Bạn có thể sửa hoặc bổ sung trước khi gửi.' : 'Details from your profile are prefilled. You can edit or complete them before sending.'}
+                  </p>}
+                  <label>{t.fieldFullName}<input required name="fullName" autoComplete="name" maxLength={100} value={contact.fullName ?? ''} onChange={editContact} /></label>
+                  <label>{t.fieldEmail}<input required type="email" name="email" autoComplete="email" maxLength={254} value={contact.email ?? ''} onChange={editContact} /></label>
+                  <label>{t.fieldPhone}<input required type="tel" name="phone" autoComplete="tel" value={contact.phone ?? ''} onChange={editContact} /></label>
+                  <label>{t.fieldAddress} <span>{t.fieldOptional}</span><input name="address" autoComplete="street-address" maxLength={250} value={contact.address ?? ''} onChange={editContact} /></label>
                   {submitError ? <p className="form-error" role="alert">{submitError}</p> : null}
                   <button type="submit" disabled={sending}>{sending ? t.sending : t.submitRequest}</button>
                 </form>

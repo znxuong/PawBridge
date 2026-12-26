@@ -2,6 +2,9 @@
   port: ${SERVER_PORT:8080}
 
 spring:
+  datasource:
+    url: ${AUTH_DB_URL:jdbc:h2:file:./data/auth-db}
+    username: sa
   application:
     name: api-gateway
   cloud:
@@ -70,6 +73,6 @@ management:
         include: health,info,gateway
   endpoint:
     gateway:
-      access: unrestricted
+      access: read-only
     health:
       show-details: always

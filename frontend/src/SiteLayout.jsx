@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useI18n } from './i18n.jsx';
 
-export function SiteHeader({ adoptionPage = false, adminPage = false }) {
+export function SiteHeader({ adoptionPage = false, adminPage = false, accountPage = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { lang, setLang, t } = useI18n();
 
@@ -10,12 +10,12 @@ export function SiteHeader({ adoptionPage = false, adminPage = false }) {
     { label: t.navAdopt, url: '/adopt/' },
     { label: t.navRescue, url: '/#rescue' },
     { label: t.navGuides, url: '/#guides' },
-    { label: t.navAdmin, url: '/admin/' },
+    { label: lang === 'vi' ? 'Tài khoản' : 'Account', url: '/account/' },
   ];
 
   function isCurrent(url) {
     if (adoptionPage && url === '/adopt/') return 'page';
-    if (adminPage && url === '/admin/') return 'page';
+    if (accountPage && url === '/account/') return 'page';
     return undefined;
   }
 

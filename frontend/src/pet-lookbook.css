@@ -636,6 +636,7 @@
 .drawer-request button:hover { background: var(--coffee-hover); }
 .drawer-request button:disabled { opacity: 0.6; cursor: wait; }
 .drawer-request .form-error { color: #b91c1c; font-size: 0.85rem; }
+.drawer-profile-note { color: var(--color-muted); font-size: .88rem; line-height: 1.5; }
 
 @media (max-width: 980px) {
   .lookbook-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
